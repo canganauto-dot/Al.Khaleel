@@ -1,402 +1,266 @@
 "use strict";
 
 const sections = [...document.querySelectorAll("main > section")];
-const dots = [...document.querySelectorAll(".scene-nav a")];
 const navigation = document.querySelector(".scene-nav");
-const team = document.querySelector("#team");
-const stage = team.querySelector(".team-stage");
+const dots = [...navigation.querySelectorAll("a")];
+const team = document.getElementById("team");
 const roster = team.querySelector(".roster");
 const lawyers = [...roster.querySelectorAll(".lawyer")];
-const veil = document.querySelector(".transition-veil");
-const compact = matchMedia("(max-width: 1000px)");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const reduceHeight = matchMedia("(max-height: 330px)");
-const starts = [.004, .225, .45, .675];
-const clamp = value => Math.max(0, Math.min(1, value));
+const compact = matchMedia("(max-width: 1000px)");
+const root = document.documentElement;
+const scenes = ["home", "about", ...lawyers.map(member => member.id), "contact"];
+const teamStart = scenes.indexOf(lawyers[0].id);
+const sectionFor = step => step >= teamStart && step < teamStart + lawyers.length ? team : document.getElementById(scenes[step]);
+const stepFor = hash => hash === "team" ? teamStart : Math.max(0, scenes.indexOf(hash));
+let step = stepFor(location.hash.slice(1));
+let movement;
+let generation = 0;
+let moving = false;
+let motionStart = 0;
+let swallowTapUntil = 0;
+const now = () => performance.now();
 
-let offsets = [];
-let runway = 1;
-let portraitStep = 0;
-let camera = 0;
-let lastPose = -1;
-let lastExit = -1;
-let blurOpacity = 0;
-let frame = 0;
-let lastFrame = 0;
-let lastScrollTime = -10000;
-let current = -1;
-let jumping = false;
-let navigationNumber = 0;
-let viewTransition;
-let veilAnimation;
-
-function easeBetween(value, from, to) {
-  const t = clamp((value - from) / (to - from));
-  return t * t * (3 - 2 * t);
-}
-
-function updateRoster(progress, departure = 0) {
-  let members = 1;
-  const slide = starts.slice(1).reduce((sum,start) => sum + easeBetween(progress, start - .045, start + .053), 0);
-  lawyers.forEach((lawyer, i) => {
-    const start = starts[i];
-    const reveal = easeBetween(progress, start, start + (i === 0 ? .07 : .095));
-    const exitStart = .05 + .052 * (lawyers.length - 1 - i);
-    const exit = easeBetween(departure, exitStart, exitStart + .67);
-    const visible = reveal * (1 - exit);
-    const arriving = 1 - reveal;
-    if (i > 0) members += visible;
-    const drift = compact.matches ? Math.min(64, portraitStep * .16) : portraitStep * .46;
-    const defocus = Math.max(arriving * 12, exit * 9);
-    lawyer.style.setProperty("--visible", visible.toFixed(3));
-    lawyer.style.setProperty("--portrait-x", ((exit - arriving) * drift).toFixed(2) + "px");
-    lawyer.style.setProperty("--portrait-y", (arriving * 39 - exit * 20).toFixed(2) + "px");
-    lawyer.style.setProperty("--portrait-filter", defocus > .08 && visible > .002 ? "blur(" + defocus.toFixed(1) + "px)" : "none");
-    lawyer.style.setProperty("--paper-rise", ((arriving + exit) * 19).toFixed(2) + "%");
-    lawyer.inert = visible < .5 || (compact.matches && Math.abs(slide - i) > .52);
-  });
-  // Center the lawyers already on stage. Each newcomer makes space from the left.
-  const groupX = -(lawyers.length - members) * portraitStep / 2;
-  roster.style.setProperty("--group-x", groupX.toFixed(2) + "px");
-  roster.style.setProperty("--rail-x", (slide * 100).toFixed(2) + "%");
-  stage.style.setProperty("--gallery-progress", easeBetween(progress, 0, .77).toFixed(3));
-  stage.style.setProperty("--light-x", (17 * Math.sin((progress + .08) * Math.PI * 2)).toFixed(2) + "%");
-}
-
-// Both sheets share the viewport during a handoff. The page itself keeps its native scroll.
-const sheets = sections.map(section => section.querySelector(".chapter-surface"));
-const aperture = document.querySelector("#aperture-path");
-const supportedAperture = CSS.supports("clip-path", "url(#chapter-aperture)");
-const landingPose = .096;
-let transitionTo = -1;
-let sheetHeights = [];
-let pageWidth = 0;
-
-function resetPassage() {
-  if (transitionTo < 1) return;
-  for (const sheet of [sheets[transitionTo - 1], sheets[transitionTo]]) {
-    sheet.classList.remove("is-entering", "is-leaving");
-    sheet.style.removeProperty("--sheet-y");
-    sheet.style.removeProperty("--sheet-shade");
-  }
-  transitionTo = -1;
-}
-
-function drawAperture(progress, height, sheetHeight, horizontal) {
-  const paths = [];
-  const lag = compact.matches ? .062 : .102;
-  for (let band = 0; band < 3; band++) {
-    const delay = lag * (horizontal ? band : 2 - band);
-    const open = easeBetween(progress, .035 + delay, .735 + delay);
-    const wave = Math.sin(Math.PI * open);
-    if (horizontal) {
-      // Three horizontal ribbons expose the team from the reading edge on the right.
-      const y = band * height / 3 - 1;
-      const end = band === 2 ? sheetHeight + 1 : (band + 1) * height / 3 + 1;
-      const x = pageWidth * (1.055 - 1.11 * open);
-      const curve = pageWidth * .064 * wave;
-      paths.push(`M ${x + curve} ${y} Q ${x - curve} ${(y + end) / 2} ${x} ${end} H ${pageWidth + 1} V ${y} Z`);
-    } else {
-      const x = band * pageWidth / 3 - 1;
-      const end = (band + 1) * pageWidth / 3 + 1;
-      const y = height * (1.06 - 1.12 * open);
-      const curve = height * .067 * wave;
-      paths.push(`M ${x} ${y + curve} Q ${(x + end) / 2} ${y + curve} ${end} ${y - curve} V ${sheetHeight + 1} H ${x} Z`);
-    }
-  }
-  aperture.setAttribute("d", paths.join(" "));
-}
-
-function updatePassage(y, height, index) {
-  const next = offsets.findIndex((top, i) => i > 0 && y > top - height && y < top);
-  if (next !== transitionTo) {
-    resetPassage();
-    if (next > 0 && supportedAperture) {
-      transitionTo = next;
-      sheets[next - 1].classList.add("is-leaving");
-      sheets[next].classList.add("is-entering");
-    }
-  }
-  let route = index;
-  let strength = 0;
-  if (transitionTo > 0) {
-    const incomingTop = offsets[next] - y;
-    const progress = clamp(1 - incomingTop / height);
-    sheets[next - 1].style.setProperty("--sheet-y", (height - incomingTop).toFixed(2) + "px");
-    sheets[next - 1].style.setProperty("--sheet-shade", (.15 * easeBetween(progress, 0, .88)).toFixed(3));
-    sheets[next].style.setProperty("--sheet-y", -incomingTop.toFixed(2) + "px");
-    drawAperture(progress, height, sheetHeights[next], next === 2);
-    route = next - 1 + easeBetween(progress, .06, .93);
-    strength = Math.sin(progress * Math.PI);
-  }
-  navigation.style.setProperty("--route", (route * 25).toFixed(2) + "%");
-  const heroExit = easeBetween(y / height, 0, 1);
-  sections[0].style.setProperty("--home-scale", (1 - heroExit * .095).toFixed(3));
-  const aboutReveal = clamp((y + height - offsets[1]) / height);
-  sections[1].style.setProperty("--image-scale", (1.135 - .135 * aboutReveal).toFixed(3));
-  const contactReveal = easeBetween((y + height - offsets[3]) / height, .04, .97);
-  sections[3].style.setProperty("--map-scale", (1.23 - .23 * contactReveal).toFixed(3));
-  sections[3].style.setProperty("--contact-y", ((1 - contactReveal) * height * .065).toFixed(2) + "px");
-  return strength;
-}
-
-function galleryPosition(y, height) {
-  if (y < offsets[2]) return landingPose * easeBetween((y + height - offsets[2]) / height, .40, .98);
-  return landingPose + (1 - landingPose) * clamp((y - offsets[2]) / runway);
-}
-
-function render(now = performance.now()) {
-  frame = 0;
-  const y = window.scrollY;
-  const height = Math.max(1, Math.min(window.innerHeight, stage.offsetHeight));
-  const line = y + height * .48;
-  let index = 0;
-  for (let i = 1; i < offsets.length; i++) {
-    if (line >= offsets[i]) index = i;
-  }
-  if (index !== current) {
-    current = index;
-    dots.forEach((dot, i) => {
-      if (i === index) dot.setAttribute("aria-current", "location");
-      else dot.removeAttribute("aria-current");
-    });
-    const dark = index === 1 || index === 3;
-    navigation.classList.toggle("on-dark", dark);
-    document.querySelector('meta[name="theme-color"]').content = dark ? "#10283e" : "#fbf8f0";
-    document.querySelector(".shine").style.animationPlayState = index === 0 ? "running" : "paused";
-  }
-  if (!document.documentElement.classList.contains("has-motion")) return;
-  const dt = Math.min(64, Math.max(8,now - lastFrame));
-  lastFrame = now;
-  const target = galleryPosition(y, height);
-  const departure = clamp((y + height - offsets[3]) / height);
-  const difference = target - camera;
-  // A short time-based catch-up keeps trackpads and coarse mouse wheels consistent.
-  if (Math.abs(difference) < .00025 || jumping || y < offsets[2] - height || y > offsets[3]) camera = target;
-  else camera += difference * (1 - Math.exp(-dt / 66));
-  if (camera !== lastPose || departure !== lastExit) {
-    updateRoster(camera, departure);
-    lastPose = camera;
-    lastExit = departure;
-  }
-  const boundary = updatePassage(y, height, index);
-  if (jumping) return;
-  let rackFocus = 0;
-  if (index === 2) {
-    for (const start of starts) {
-      const t = clamp((camera - start) / .102);
-      rackFocus = Math.max(rackFocus, Math.sin(t * Math.PI) * .34);
-    }
-  }
-  const idle = Math.max(0, now - lastScrollTime - 80);
-  const wanted = Math.max(boundary * .235, rackFocus * .55) * Math.exp(-idle / 95);
-  blurOpacity += (wanted - blurOpacity) * (1 - Math.exp(-dt / (wanted > blurOpacity ? 35 : 85)));
-  if (blurOpacity < .003) blurOpacity = 0;
-  veil.style.opacity = blurOpacity.toFixed(3);
-  veil.style.setProperty("--glint", ((line / height % 1 - .5) * 40).toFixed(1) + "%");
-  if (camera !== target || blurOpacity > 0 || wanted > .003) scheduleRender();
-}
-
-function scheduleRender() {
-  if (!frame) frame = requestAnimationFrame(render);
-}
-
-function measure() {
-  offsets = sections.map(section => section.getBoundingClientRect().top + window.scrollY);
-  runway = Math.max(1, team.offsetHeight - stage.offsetHeight);
-  sheetHeights = sheets.map(sheet => sheet.offsetHeight);
-  pageWidth = document.documentElement.clientWidth;
+function displayTeam(index) {
+  const count = lawyers.length;
   const gap = parseFloat(getComputedStyle(roster).columnGap) || 0;
-  portraitStep = compact.matches ? roster.clientWidth : (roster.clientWidth + gap) / lawyers.length;
-  lastPose = -1;
-  scheduleRender();
+  const column = (roster.clientWidth + gap) / count;
+  roster.style.setProperty("--group-x", -(count - index - 1) * column / 2 + "px");
+  roster.style.setProperty("--rail-x", index * 100 + "%");
+  team.style.setProperty("--gallery-progress", String((index + 1) / count));
+  team.style.setProperty("--light-x", (index / (count - 1) - .5) * 10 + "%");
+  lawyers.forEach((member, i) => {
+    const shown = compact.matches ? i === index : i <= index;
+    member.classList.toggle("is-shown", shown);
+    member.inert = !shown;
+  });
 }
-
-function configureLayout() {
-  const motion = !reduceMotion.matches && !reduceHeight.matches;
-  document.documentElement.classList.toggle("has-motion", motion);
-  if (!motion) {
-    resetPassage();
-    veil.style.opacity = 0;
-    for (const lawyer of lawyers) lawyer.inert = false;
+function paintStep(target, focus = false) {
+  step = target;
+  const active = sectionFor(step);
+  for (const section of sections) {
+    section.classList.toggle("is-current", section === active);
+    section.inert = section !== active;
   }
-  measure();
-}
-
-function placeAt(target, focus) {
-  window.scrollTo({top: offsets[sections.indexOf(target)], behavior: "instant"});
+  const chapter = sections.indexOf(active);
+  dots.forEach((dot, i) => {
+    if (i === chapter) dot.setAttribute("aria-current", "location");
+    else dot.removeAttribute("aria-current");
+  });
+  navigation.classList.toggle("on-dark", chapter === 1 || chapter === 3);
+  document.querySelector('meta[name="theme-color"]').content = chapter === 1 || chapter === 3 ? "#10283e" : "#fbf8f0";
+  if (active === team) displayTeam(step - teamStart);
   if (focus) {
-    if (target !== team) target.tabIndex = -1;
+    const target = active === team ? lawyers[step - teamStart].querySelector(".business-card") : active;
     target.focus({preventScroll: true});
   }
-  camera = galleryPosition(window.scrollY, Math.min(window.innerHeight, stage.offsetHeight));
-  lastPose = -1;
-  render();
 }
-
-async function goToScene(id, push = false, focus = false) {
-  const target = sections.find(section => section.id === id);
-  if (!target) return;
-  const number = ++navigationNumber;
-  viewTransition?.skipTransition();
-  veilAnimation?.cancel();
-  if (push && location.hash !== "#" + id) history.pushState(null, "", "#" + id);
-  document.documentElement.dataset.travel = target.getBoundingClientRect().top < 0 ? "up" : "down";
-  const change = () => { if (number === navigationNumber) placeAt(target, focus); };
-  if (!document.documentElement.classList.contains("has-motion") || Math.abs(target.getBoundingClientRect().top) < 4) {
-    jumping = false;
-    change();
-    return;
+function fallbackTurn(outgoing, incoming, forward) {
+  outgoing.classList.add("is-leaving");
+  incoming.classList.add("is-entering");
+  const mask = forward
+    ? ["polygon(0 105%,33% 105%,33% 105%,67% 105%,67% 105%,100% 105%,100% 101%,0 101%)","polygon(0 92%,33% 79%,33% 65%,67% 53%,67% 39%,100% 27%,100% 101%,0 101%)","polygon(0 -1%,33% -1%,33% -1%,67% -1%,67% -1%,100% -1%,100% 101%,0 101%)"]
+    : ["polygon(0 -1%,100% -1%,100% -1%,67% -1%,67% -1%,33% -1%,33% -1%,0 -1%)","polygon(0 -1%,100% -1%,100% 18%,67% 29%,67% 43%,33% 55%,33% 69%,0 80%)","polygon(0 -1%,100% -1%,100% 101%,67% 101%,67% 101%,33% 101%,33% 101%,0 101%)"];
+  const timing = {duration:640, easing:"cubic-bezier(.32,.05,.19,1)", fill:"both"};
+  const cover = incoming.animate(mask.map(clipPath => ({clipPath})), timing);
+  const shade = outgoing.animate([{opacity:1,transform:"none"},{opacity:.8,transform:"scale(.975)"}], timing);
+  const clean = () => {
+    cover.cancel(); shade.cancel();
+    outgoing.classList.remove("is-leaving"); incoming.classList.remove("is-entering");
+  };
+  return {finished: Promise.all([cover.finished, shade.finished]).catch(() => {}), stop: clean};
+}
+async function go(target, {historyMode = "replace", hash = scenes[target], focus = false, explicit = false} = {}) {
+  if (target < 0 || target >= scenes.length || document.querySelector("dialog[open]")) return;
+  if (moving && !explicit) return;
+  const old = step;
+  if (historyMode !== "none" && location.hash !== "#" + hash) {
+    history[historyMode === "push" ? "pushState" : "replaceState"](null, "", "#" + hash);
   }
-  jumping = true;
-  blurOpacity = 0;
-  veil.style.opacity = 0;
+  if (old === target && !moving) { if (focus) paintStep(target, true); return; }
+  const ticket = ++generation;
+  movement?.stop();
+  movement = undefined;
+  const from = sectionFor(old), to = sectionFor(target);
+  const passFocus = focus || (from !== to && from.contains(document.activeElement)) ||
+    (from === team && to === team && compact.matches && roster.contains(document.activeElement));
+  root.dataset.travel = target < old ? "up" : "down";
+  const change = () => { if (ticket === generation) paintStep(target, passFocus); };
+  moving = true;
+  motionStart = now();
   try {
-    if (document.startViewTransition) {
-      viewTransition = document.startViewTransition(change);
-      await viewTransition.finished;
-    } else if (veil.animate) {
-      veilAnimation = veil.animate([{opacity: 0}, {opacity: 1}], {duration: 270, easing: "ease-in", fill: "both"});
-      await veilAnimation.finished;
+    if (reduceMotion.matches || old === target) change();
+    else if (from === to) {
       change();
-      if (number !== navigationNumber) return;
-      veilAnimation.cancel();
-      veilAnimation = veil.animate([{opacity: 1}, {opacity: 0}], {duration: 530, easing: "ease-out", fill: "both"});
-      await veilAnimation.finished;
+      await new Promise(resolve => setTimeout(resolve, 400));
+    } else if (document.startViewTransition) {
+      const turn = document.startViewTransition(change);
+      movement = {stop: () => turn.skipTransition()};
+      await turn.finished;
+    } else if (to.animate) {
+      change();
+      movement = fallbackTurn(from, to, target > old);
+      await movement.finished;
     } else change();
   } catch {
-    if (number === navigationNumber) change();
+    if (ticket === generation) change();
   } finally {
-    if (number === navigationNumber) {
-      jumping = false;
-      veilAnimation?.cancel();
-      viewTransition = veilAnimation = undefined;
-      lastScrollTime = -10000;
-      scheduleRender();
+    if (ticket === generation) {
+      movement?.stop();
+      movement = undefined;
+      moving = false;
     }
   }
 }
-
-for (const dot of dots) {
-  dot.addEventListener("click", event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    goToScene(dot.hash.slice(1), true, event.detail === 0);
-  });
-}
+dots.forEach(dot => dot.addEventListener("click", event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  const hash = dot.hash.slice(1);
+  go(stepFor(hash), {hash,historyMode:"push",explicit:true,focus:event.detail === 0});
+}));
 navigation.addEventListener("keydown", event => {
   const i = dots.indexOf(event.target);
-  if (i < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
-  const destinations = {ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: dots.length - 1};
-  if (!(event.key in destinations)) return;
+  const next = {ArrowDown:i + 1, ArrowUp:i - 1, Home:0, End:dots.length - 1}[event.key];
+  if (i === -1 || next === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
-  const dot = dots[Math.min(dots.length - 1, Math.max(0, destinations[event.key]))];
-  dot.focus({preventScroll: true});
-  goToScene(dot.hash.slice(1), true);
+  const dot = dots[Math.min(dots.length - 1,Math.max(0,next))];
+  dot.focus({preventScroll:true});
+  const hash = dot.hash.slice(1);
+  go(stepFor(hash),{hash,historyMode:"push",explicit:true});
 });
-
-function visitHash(initial = false) {
-  const id = location.hash.slice(1);
-  const i = lawyers.findIndex(lawyer => lawyer.id === id);
-  if (i >= 0) {
-    if (document.documentElement.classList.contains("has-motion")) goToLawyer(i, null, true);
-    else lawyers[i].scrollIntoView({block: "center", behavior: "instant"});
-  } else if (!initial) goToScene(id || "home");
-  else if (id === "team") placeAt(team, false);
+function restoreLocation() {
+  const target = stepFor(location.hash.slice(1));
+  if (target === step) return;
+  const opened = document.querySelector("dialog[open]");
+  if (opened) opened.close();
+  go(target, {historyMode:"none",explicit:true});
 }
-window.addEventListener("hashchange", () => visitHash());
-window.addEventListener("scroll", () => { lastScrollTime = performance.now(); scheduleRender(); }, {passive: true});
-window.addEventListener("resize", measure, {passive: true});
-for (const query of [compact,reduceMotion,reduceHeight]) query.addEventListener("change", configureLayout);
-new ResizeObserver(measure).observe(document.querySelector("main"));
-configureLayout();
-document.fonts.ready.then(() => { measure(); if (location.hash) visitHash(true); });
-
-function goToLawyer(i, focus, immediate = false) {
-  if (i < 0 || i >= lawyers.length) return;
-  const progress = starts[i] + .122;
-  const distance = clamp((progress - landingPose) / (1 - landingPose)) * runway;
-  window.scrollTo({top: offsets[2] + distance, behavior: focus || immediate ? "instant" : "smooth"});
-  if (focus || immediate) {
-    camera = progress;
-    updateRoster(progress);
+window.addEventListener("hashchange",restoreLocation);
+window.addEventListener("popstate",restoreLocation);
+window.addEventListener("resize",() => {
+  if (sectionFor(step) === team) displayTeam(step - teamStart);
+});
+function canReadInside(target, delta) {
+  const area = target.closest(".reading-pane");
+  return area && area.scrollHeight > area.clientHeight + 2 &&
+    (delta > 0 ? area.scrollTop + area.clientHeight < area.scrollHeight - 2 : area.scrollTop > 2);
+}
+let lastWheel = -1000, wheelDistance = 0, wheelUsed = false;
+window.addEventListener("wheel",event => {
+  if (event.ctrlKey || event.metaKey) { event.preventDefault(); return; }
+  if (document.querySelector("dialog[open]")) return;
+  const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+  const raw = horizontal ? -event.deltaX : event.deltaY;
+  if (!raw) return;
+  if (!horizontal && canReadInside(event.target, raw)) return;
+  event.preventDefault();
+  const time = now();
+  if (time - lastWheel > 175 || (Math.sign(raw) !== Math.sign(wheelDistance) && time - motionStart > 450)) {
+    wheelDistance = 0; wheelUsed = false;
   }
-  if (focus) {
-    lawyers[i].querySelector(".business-card").focus({preventScroll: true});
-  }
-}
+  lastWheel = time;
+  if (moving) { wheelUsed = true; return; }
+  if (wheelUsed) return;
+  wheelDistance += raw * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
+  if (Math.abs(wheelDistance) < 9) return;
+  wheelUsed = true;
+  go(step + Math.sign(wheelDistance));
+},{passive:false});
 
-function nearestLawyer() {
-  let i = 0;
-  for (let j = 1; j < starts.length; j++) if (camera >= starts[j] + .02) i = j;
-  return i;
+let touch;
+window.addEventListener("touchstart",event => {
+  touch = undefined;
+  if (event.touches.length > 1) { event.preventDefault(); return; }
+  if (document.querySelector("dialog[open]")) return;
+  const finger = event.touches[0];
+  touch = {id:finger.identifier, x:finger.clientX, y:finger.clientY, origin:event.target, reading: false};
+},{passive:false});
+function trackFinger(finger, event) {
+  if (!touch || touch.reading || !finger || finger.identifier !== touch.id) return;
+  const up = touch.y - finger.clientY, right = finger.clientX - touch.x;
+  const vertical = Math.abs(up) >= Math.abs(right);
+  if (Math.max(Math.abs(right), Math.abs(up)) < 7) return;
+  if (vertical && canReadInside(touch.origin, up)) { touch.reading = true; return; }
+  if (event.cancelable) event.preventDefault();
+  const travel = vertical ? up : right;
+  if (Math.abs(travel) < 27) return;
+  touch = undefined;
+  swallowTapUntil = now() + 500;
+  go(step + Math.sign(travel));
 }
-
-document.addEventListener("keydown", event => {
-  if (!document.documentElement.classList.contains("has-motion") || document.querySelector("dialog[open]") || event.altKey || event.ctrlKey || event.metaKey) return;
-  const focused = document.activeElement;
-  const item = focused?.closest(".lawyer");
-  if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && (item || focused === team || (focused === document.body && current === 2))) {
-    event.preventDefault();
-    const i = item ? lawyers.indexOf(item) : nearestLawyer();
-    goToLawyer(Math.max(0, Math.min(lawyers.length - 1, i + (event.key === "ArrowLeft" ? 1 : -1))), "first");
+window.addEventListener("touchmove",event => {
+  if (event.touches.length > 1) { touch = undefined; event.preventDefault(); return; }
+  trackFinger(event.touches[0], event);
+},{passive:false});
+window.addEventListener("touchend",event => {
+  trackFinger(event.changedTouches[0], event);
+  touch = undefined;
+},{passive:false});
+window.addEventListener("touchcancel",() => { touch = undefined; },{passive:true});
+for (const type of ["gesturestart","gesturechange"]) window.addEventListener(type,e => e.preventDefault(),{passive:false});
+document.addEventListener("click",event => {
+  if (event.detail && now() < swallowTapUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
+},true);
+document.addEventListener("keydown",event => {
+  if ((event.ctrlKey || event.metaKey) && ["+","=","-","0","Add","Subtract"].includes(event.key)) { event.preventDefault(); return; }
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]")) return;
+  if (event.target.matches("input,textarea,select,[contenteditable=true]")) return;
+  const member = event.target.closest(".lawyer");
+  if (event.key === "Tab" && member) {
+    const index = lawyers.indexOf(member);
+    const next = index + (event.shiftKey ? -1 : 1);
+    if (lawyers[next]?.inert) { event.preventDefault(); go(teamStart + next, {focus:true}); }
     return;
   }
-  if (event.key !== "Tab") return;
-  if (focused === team.querySelector(".watermark-switch") && !event.shiftKey) {
-    event.preventDefault();
-    goToLawyer(0, "first");
-    return;
+  if (event.key === " " && event.target.closest("button,a,[role=tab]")) return;
+  if (event.key === "Home" || event.key === "End") {
+    event.preventDefault(); go(event.key === "Home" ? 0 : scenes.length-1,{explicit:true,focus:true});return;
   }
-  if (!item) return;
-  const i = lawyers.indexOf(item);
-  const next = i + (event.shiftKey ? -1 : 1);
-  if (focused === item.querySelector(".business-card") && lawyers[next]?.inert) {
-    event.preventDefault();
-    goToLawyer(next, event.shiftKey ? "last" : "first");
-  }
+  const direction = {ArrowDown:1,ArrowUp:-1,PageDown:1,PageUp:-1," ":event.shiftKey ? -1 : 1,ArrowLeft:1,ArrowRight:-1}[event.key];
+  if (!direction || event.repeat || canReadInside(event.target,direction)) return;
+  event.preventDefault();
+  go(step + direction,{focus:true});
 });
+sections.forEach(section => { section.tabIndex = -1; });
+root.classList.add("scene-deck");
+paintStep(step);
+window.scrollTo(0,0);
 
-let swipe;
-let swallowClickUntil = 0;
-roster.addEventListener("pointerdown", event => {
-  if (!compact.matches || !document.documentElement.classList.contains("has-motion") || !event.isPrimary || event.pointerType === "mouse") return;
-  swipe = {id: event.pointerId, x: event.clientX, y: event.clientY};
-});
-roster.addEventListener("pointercancel", () => { swipe = undefined; });
-roster.addEventListener("pointerup", event => {
-  if (!swipe || event.pointerId !== swipe.id) return;
-  const dx = event.clientX - swipe.x;
-  const dy = event.clientY - swipe.y;
-  swipe = undefined;
-  if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  swallowClickUntil = performance.now() + 320;
-  goToLawyer(nearestLawyer() + Math.sign(dx));
-});
-roster.addEventListener("click", event => {
-  if (performance.now() < swallowClickUntil) {
+const about = document.getElementById("about");
+const readingTabs = [...about.querySelectorAll(".reading-tabs button")];
+const readingPanels = readingTabs.map(tab => document.getElementById(tab.getAttribute("aria-controls")));
+function selectReading(selected) {
+  readingTabs.forEach((tab,i) => {
+    tab.setAttribute("aria-selected",String(i === selected));
+    tab.tabIndex = i === selected ? 0 : -1;
+    readingPanels[i].classList.toggle("current-reading",i === selected);
+    if (i === selected) readingPanels[i].scrollTop = 0;
+  });
+}
+readingTabs.forEach((tab,i) => {
+  tab.addEventListener("click",() => selectReading(i));
+  tab.addEventListener("keydown",event => {
+    if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
-  }
-}, true);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - i;
+    selectReading(next); readingTabs[next].focus();
+  });
+});
+selectReading(0);
+about.querySelector(".reading-tabs").hidden = false;
 
-// Swap only the emblem; each file is the original vector drawing.
 const markSwitch = document.querySelector(".mark-switch");
 const emblem = document.querySelector(".emblem");
-const logo = emblem.querySelector("img");
+const logoLabel = document.getElementById("hero-mark-title");
 markSwitch.hidden = false;
-markSwitch.addEventListener("click", () => {
-  const showArcs = emblem.dataset.mark === "complete";
-  const next = showArcs ? "arcs" : "complete";
-  const other = showArcs ? "complete" : "arcs";
-  emblem.dataset.mark = next;
-  logo.src = "./assets/emblem/" + next + ".svg";
-  logo.alt = showArcs ? "شعار الأقواس الذهبية الثلاثة" : "شعار شركة دار الخليل، السيف والميزان والأقواس الذهبية";
-  markSwitch.querySelector("img").src = "./assets/emblem/" + other + ".svg";
-  const label = showArcs ? "عرض شعار الشركة الكامل" : "عرض شعار الأقواس الثلاثة";
-  markSwitch.title = label;
-  markSwitch.setAttribute("aria-label", label);
-  markSwitch.setAttribute("aria-pressed", String(showArcs));
+markSwitch.addEventListener("click",() => {
+  const arcs = emblem.dataset.mark !== "arcs";
+  emblem.dataset.mark = arcs ? "arcs" : "complete";
+  logoLabel.textContent = arcs ? "شعار الأقواس الذهبية الثلاثة" : "شعار شركة دار الخليل، السيف والميزان والأقواس الذهبية";
+  markSwitch.querySelector("img").src = "./assets/emblem/" + (arcs ? "complete" : "arcs") + ".svg";
+  const label = arcs ? "عرض شعار الشركة الكامل" : "عرض شعار الأقواس الثلاثة";
+  markSwitch.title = label; markSwitch.setAttribute("aria-label",label);
+  markSwitch.setAttribute("aria-pressed",String(arcs));
 });
 
 // Portraits sit between the permanent brand mark and the original printed card.
@@ -459,7 +323,7 @@ const dialog = document.querySelector("#card-dialog");
 const front = document.querySelector("#card-front");
 const variant = dialog.querySelector(".card-variant");
 const faceSwitch = dialog.querySelector(".face-switch");
-const addressLines = document.querySelector("#contact address").innerText.trim().split(/\n+/);
+const addressLines = [...document.querySelector("#contact address").childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent.trim()).filter(Boolean);
 const companyName = [...document.querySelectorAll("#company-title > span")].map(span => span.textContent.trim()).join(" ");
 const noticeTimers = new WeakMap();
 let cardSource;

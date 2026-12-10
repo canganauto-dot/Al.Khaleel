@@ -2,7 +2,7 @@
 <html lang="ar-IQ" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#fbf8f0">
   <title>شركة دار الخليل للاستشارات والخدمات القانونية</title>
   <meta name="description" content="دار الخليل شركة محاماة عراقية. تعرّف على خدمات الشركة وفريق المحاماة وطرق الاتصال والوصول إلى مقرّها في الجادرية.">
@@ -17,12 +17,11 @@
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png">
   <link rel="preload" href="./assets/fonts/moshref-thuluth.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="./styles.css?v=print-6">
-  <script defer src="./main.js?v=print-6"></script>
+  <link rel="stylesheet" href="./styles.css?v=swipe-7">
+  <script defer src="./main.js?v=swipe-7"></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
-  <clipPath id="chapter-aperture" clipPathUnits="userSpaceOnUse"><path id="aperture-path" d="M0 0"/></clipPath>
   <symbol id="phone" viewBox="0 0 24 24"><path d="m7 3 2.5 4.7-2 2.1a14 14 0 0 0 6.7 6.7l2.1-2 4.7 2.5-.6 3a1.7 1.7 0 0 1-1.8 1.2C10 20.4 3.6 14 2.8 5.4A1.7 1.7 0 0 1 4 3.6Z"/></symbol>
   <symbol id="facebook" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M13.8 22v-9h3.1l.5-3.5h-3.6V7.3c0-1 .3-1.7 1.8-1.7h1.9V2.5c-.5-.1-1.6-.2-2.8-.2-2.8 0-4.6 1.7-4.6 4.7v2.5H7V13h3.1v9z"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
@@ -38,7 +37,27 @@
     <div class="chapter-surface home-surface">
       <div class="home-layout page-width">
         <h1 id="company-title"><span class="company-name">شركة دار الخليل</span><span class="company-work">للاستشارات والخدمات القانونية</span></h1>
-        <div class="emblem" data-mark="complete"><img class="hero-logo" src="./assets/emblem/complete.svg" alt="شعار شركة دار الخليل، السيف والميزان والأقواس الذهبية" fetchpriority="high" decoding="sync"><span class="shine" aria-hidden="true"></span></div>
+        <div class="emblem" data-mark="complete">
+          <svg class="hero-art" viewBox="0 0 958.0556 1238.0556" role="img" aria-labelledby="hero-mark-title" xmlns="http://www.w3.org/2000/svg">
+            <title id="hero-mark-title">شعار شركة دار الخليل، السيف والميزان والأقواس الذهبية</title>
+            <g id="hero-drawing">
+              <g class="hero-structure">
+                <image href="./assets/emblem/sword.svg" width="958.0556" height="1238.0556"/>
+                <image href="./assets/emblem/pan-left.svg" width="958.0556" height="1238.0556"/>
+                <image href="./assets/emblem/pan-right.svg" width="958.0556" height="1238.0556"/>
+              </g>
+              <g transform="translate(477.6111 496.5556)">
+                <g class="hero-ribbon-move"><image href="./assets/emblem/arcs.svg" x="-104" y="-244.5" width="208" height="489"/></g>
+              </g>
+              <image class="hero-lettering" href="./assets/emblem/wordmark.svg" width="958.0556" height="1238.0556"/>
+            </g>
+            <defs>
+              <mask id="hero-metal-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="958.0556" height="1238.0556" style="mask-type:alpha"><use href="#hero-drawing"/></mask>
+              <linearGradient id="hero-glint"><stop stop-color="#fff0bf" stop-opacity="0"/><stop offset=".5" stop-color="#fff9dc" stop-opacity=".58"/><stop offset="1" stop-color="#fff0bf" stop-opacity="0"/></linearGradient>
+            </defs>
+            <g mask="url(#hero-metal-mask)" aria-hidden="true"><path class="hero-shine" d="M-440 0H-322L-12 1239H-130Z" fill="url(#hero-glint)"/></g>
+          </svg>
+        </div>
       </div>
       <button type="button" class="mark-switch" aria-label="عرض شعار الأقواس الثلاثة" title="عرض شعار الأقواس الثلاثة" aria-pressed="false" hidden><img src="./assets/emblem/arcs.svg" alt="" width="22" height="34"></button>
     </div>
@@ -46,7 +65,11 @@
   <section id="about" class="about" aria-labelledby="about-title">
     <div class="chapter-surface about-surface">
       <div class="page-width about-inner">
-        <div class="about-intro">
+        <div class="reading-tabs" role="tablist" aria-label="عن الشركة" hidden>
+          <button type="button" role="tab" id="intro-tab" aria-controls="company-intro" aria-selected="true">من نحن؟</button>
+          <button type="button" role="tab" id="practice-tab" aria-controls="company-practices" aria-selected="false" tabindex="-1">مجالات عملنا</button>
+        </div>
+        <div class="about-intro reading-pane current-reading" id="company-intro">
           <div class="about-copy">
             <h2 id="about-title">من نحن؟</h2>
             <p class="lead">دار الخليل شركة محاماة عراقية مقرّها الجادرية في بغداد. نعمل مع الأفراد وأصحاب الأعمال حين يحتاجون إلى رأي قبل التوقيع، أو إلى تمثيل قانوني عند وقوع خلاف.</p>
@@ -54,12 +77,14 @@
           </div>
           <figure class="about-image"><img src="./assets/images/consultation.webp" width="1150" height="760" alt="مشهد توضيحي لمراجعة عقد ومستنداته أثناء استشارة قانونية" loading="lazy"></figure>
         </div>
-        <h3 class="section-subtitle">مجالات عملنا</h3>
+        <div class="practice-pane reading-pane" id="company-practices">
+          <h3 class="section-subtitle">مجالات عملنا</h3>
         <div class="practice-grid">
           <article><h4>الاستشارات القانونية</h4><p>ندرس الوقائع والوثائق، ونشرح أثر كل خيار. وعند التكليف، نعدّ رأياً مكتوباً يمكنك الرجوع إليه.</p></article>
           <article><h4>العقود والاتفاقيات</h4><p>نصوغ العقود ونراجع شروط الدفعات والاستلام والإنهاء، ونحدّد البنود التي تحتاج إلى تفاوض قبل التوقيع.</p></article>
           <article><h4>الشركات والأعمال</h4><p>نراجع صلاحيات التوقيع والتفويضات، ونعدّ مسودّات القرارات ومحاضر الاجتماعات واتفاقات الشركاء والمورّدين.</p></article>
           <article><h4>النزاعات والتقاضي</h4><p>نراجع الأدلة وفرص التسوية معك. وعند التقاضي نعدّ المذكرات والدفوع ونتابع الإجراءات ضمن حدود الوكالة.</p></article>
+          </div>
         </div>
       </div>
     </div>
@@ -80,7 +105,7 @@
                   <span class="portrait-window" aria-hidden="true">
                     <span class="photo-crop">
                       <span class="portrait-frame">
-                        <img class="portrait-mark" src="./assets/emblem/arcs.svg" alt="" width="208" height="489">
+                        <img class="portrait-mark" src="./assets/emblem/arcs-flat.svg" alt="" width="208" height="489">
 
                       </span>
                     </span>
@@ -106,7 +131,7 @@
                   <span class="portrait-window" aria-hidden="true">
                     <span class="photo-crop">
                       <span class="portrait-frame">
-                        <img class="portrait-mark" src="./assets/emblem/arcs.svg" alt="" width="208" height="489">
+                        <img class="portrait-mark" src="./assets/emblem/arcs-flat.svg" alt="" width="208" height="489">
                         <img class="portrait-photo" src="./assets/portraits/karar.webp" width="1047" height="1438" alt="" decoding="async">
                       </span>
                     </span>
@@ -132,7 +157,7 @@
                   <span class="portrait-window" aria-hidden="true">
                     <span class="photo-crop">
                       <span class="portrait-frame">
-                        <img class="portrait-mark" src="./assets/emblem/arcs.svg" alt="" width="208" height="489">
+                        <img class="portrait-mark" src="./assets/emblem/arcs-flat.svg" alt="" width="208" height="489">
 
                       </span>
                     </span>
@@ -153,12 +178,13 @@
             </article>
             <article class="lawyer" id="hashem" data-lawyer="hashem" aria-labelledby="name-hashem">
               <h3 class="name sr-only" id="name-hashem">هاشم صادق الجعفري</h3>
-              <span class="portrait">
+              <span class="portrait has-photo">
                 <span class="portrait-assembly">
                   <span class="portrait-window" aria-hidden="true">
                     <span class="photo-crop">
                       <span class="portrait-frame">
-                        <img class="portrait-mark" src="./assets/emblem/arcs.svg" alt="" width="208" height="489">
+                        <img class="portrait-mark" src="./assets/emblem/arcs-flat.svg" alt="" width="208" height="489">
+                        <img class="portrait-photo" src="./assets/portraits/hashem.webp" width="1086" height="1448" alt="" decoding="async">
 
                       </span>
                     </span>
@@ -206,7 +232,6 @@
     </div>
   </section>
 </main>
-<div class="transition-veil" aria-hidden="true"></div>
 <p class="copy-notice site-copy-notice" role="status" aria-live="polite" aria-atomic="true"></p>
 <dialog id="card-dialog" aria-labelledby="card-name">
   <div class="card-dialog-inner">
