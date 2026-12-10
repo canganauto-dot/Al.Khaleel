@@ -45,10 +45,56 @@ h2 { font-size: clamp(3.25rem, 6vw, 6.2rem); line-height: 1.2; }
 .scene-nav a[aria-current]::before { background-color: currentColor; transform: scale(1.16); box-shadow: 0 0 0 3px rgba(192,151,79,.19), 0 0 10px rgba(194,150,73,.5); }
 .scene-nav.on-dark { color: #eacd91; }
 .scene-nav a:hover::before { box-shadow: 0 0 0 3px rgba(177,135,72,.24); }
+/* A transition crosses the entire viewport; the section dots stay in focus. */
 .transition-veil {
-  position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0;
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; overflow: clip;
+  -webkit-backdrop-filter: blur(26px) saturate(.84); backdrop-filter: blur(26px) saturate(.84);
+  background: linear-gradient(116deg,rgba(18,42,58,.08),rgba(248,235,207,.2) 53%,rgba(36,54,67,.09));
 }
+.transition-veil::after {
+  content: ""; position: absolute; inset: -12% -25%;
+  background: linear-gradient(106deg,transparent 36%,rgba(252,243,222,.24) 49%,transparent 63%);
+  transform: translate3d(var(--glint,0%),0,0);
+}
+.has-motion .scene-nav { view-transition-name: wayfinding; }
+.has-motion .about, .has-motion .contact { position: relative; }
+.has-motion :is(.about,.team,.contact)::before {
+  content: ""; position: absolute; pointer-events: none; left: 0; right: 0; bottom: calc(100% - 1px);
+  height: clamp(32px,8.5svh,90px); z-index: 1;
+  background: linear-gradient(to top,var(--edge,#10263a),transparent);
+}
+.has-motion .team::before { --edge: #f7f3e9; }
+.has-motion .home-layout { transform: translate3d(0,var(--home-y,0px),0) scale(var(--home-scale,1)); }
+.has-motion .about-image { overflow: hidden; }
+.has-motion .about-image img { transform: translate3d(0,var(--image-y,0%),0) scale(var(--image-scale,1)); }
+.has-motion .contact-inner { transform: translate3d(0,var(--contact-y,0px),0); }
+:root { --travel: 1; }
+:root[data-travel="up"] { --travel: -1; }
+::view-transition-group(root) { animation: none; }
+::view-transition-image-pair(root) { isolation: isolate; }
+::view-transition-old(root) { mix-blend-mode: normal; animation: leave-scene 720ms cubic-bezier(.37,0,.45,1) both; }
+::view-transition-new(root) { mix-blend-mode: normal; animation: enter-scene 840ms cubic-bezier(.17,.66,.22,1) both; }
+::view-transition-group(wayfinding) { z-index: 2; animation: none; }
+::view-transition-old(wayfinding) { animation: none; opacity: 0; }
+::view-transition-new(wayfinding) { animation: none; }
+@keyframes leave-scene {
+  0% { filter: blur(0); transform: none; opacity: 1; }
+  64% { opacity: .44; filter: blur(18px); }
+  100% { filter: blur(22px); opacity: 0; transform: translateY(calc(var(--travel) * -7vh)) scale(.966); }
+}
+@keyframes enter-scene {
+  0% { opacity: 0; filter: blur(23px); transform: translateY(calc(var(--travel) * 9vh)) scale(1.045); }
+  28% { opacity: .28; }
+  74% { opacity: .97; filter: blur(2px); }
+  100% { opacity: 1; filter: blur(0); transform: none; }
+}
+#card-dialog[open] .card-faces figure { animation: unfold-card 560ms cubic-bezier(.18,.76,.2,1) backwards; transform-origin: center 80%; }
+#card-dialog[open] .card-faces figure:nth-child(2) { animation-delay: 75ms; }
+@keyframes unfold-card {
+  from { opacity: 0; transform: perspective(800px) translateY(24px) rotateX(13deg) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
 .home {
   position: relative; display: grid; align-items: center; min-height: 100vh; min-height: 100svh;
   background: radial-gradient(ellipse at 23% 40%, #fffefb 0%, transparent 60%), linear-gradient(112deg, #faf6eb, #fdfbf6 64%, #f6efdf);
@@ -104,38 +150,153 @@ h2 { font-size: clamp(3.25rem, 6vw, 6.2rem); line-height: 1.2; }
 .work-examples dl div { display: grid; grid-template-columns: minmax(10rem,.35fr) 1fr; align-items: baseline; padding-block: .6rem; column-gap: 1.5rem; border-block-start: 1px solid #bb9d6b45; }
 .work-examples dt { font-size: clamp(1.6rem,2vw,2.1rem); }
 .work-examples dd { margin: 0; color: #e0e5e5; font-size: clamp(1.32rem,1.65vw,1.68rem); }
-.team, .team-stage { background: radial-gradient(ellipse at 50% 40%,#fffdf8,transparent 75%),linear-gradient(130deg,#f8f3e8,#fdfaf1 54%,#f1ead9); }
-.team-stage { min-height: 100vh; min-height: 100svh; display: grid; grid-template-columns: minmax(0,1fr); align-items: center; }
-.team-inner { min-width: 0; padding-block: clamp(2rem, 5svh, 4rem); }
-.team h2 { text-align: center; margin-block-end: clamp(1.1rem, 3.8svh, 2.6rem); }
-.roster { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(.75rem, 1.8vw, 2rem); align-items: start; }
-.lawyer { min-width: 0; text-align: center; }
-.business-card { display: block; width: fit-content; max-width: 100%; margin-inline: auto; border-radius: 2px; }
+/* Portrait gallery */
+.team {
+  --portrait-height: min(66svh, calc(100svh - 185px), 830px);
+  position: relative;
+  background: #f7f3e9;
+}
+.team-stage {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0,1fr);
+  align-items: center; min-height: 100svh; overflow: clip;
+  background: radial-gradient(ellipse at 76% 27%, #fffdf7 0%, transparent 60%),
+    linear-gradient(112deg, #efe8d9, #fbf8ef 45%, #f5efe2);
+}
+.studio-light {
+  position: absolute; z-index: -1; inset: -12% -28%; pointer-events: none;
+  background: radial-gradient(ellipse at 51% 55%, rgba(255,255,255,.9), transparent 34%),
+    linear-gradient(117deg, transparent 34%,rgba(255,253,244,.63) 44%,transparent 55%);
+  transform: translate3d(var(--light-x,0%),0,0);
+}
+.team-inner {
+  width: min(1780px, calc(100% - max(7.8vw, 6.5rem))); min-width: 0; position: relative;
+  display: flex; flex-direction: column; gap: clamp(.65rem,2.1svh,1.75rem);
+  padding-block: max(1.2rem,3.7svh) max(1.15rem,2.8svh);
+}
+.gallery-heading { display: flex; align-items: center; gap: clamp(1.1rem,2.3vw,3rem); }
+.gallery-heading h2 { flex: none; color: var(--ink); font-size: clamp(1.75rem,2.1vw,2.55rem); line-height: 1.3; }
+.gallery-rule { position: relative; flex: 1; height: 1px; overflow: hidden; background: linear-gradient(to left,#b69a6460,#b69a641a); }
+.gallery-rule::after {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(to left,#a37b3f,#d8be89);
+  transform: scaleX(var(--gallery-progress,0)); transform-origin: right;
+}
+.roster-window {
+  position: relative; min-width: 0; flex: 1; display: grid; align-content: center;
+  padding-block: clamp(.4rem,1.4svh,1rem); touch-action: pan-y pinch-zoom;
+}
+.studio-watermark {
+  position: absolute; pointer-events: none; left: 50%; top: 43%; width: min(38%,540px); height: 104%;
+  -webkit-mask: url("./assets/emblem/arcs.svg") center / contain no-repeat;
+  mask: url("./assets/emblem/arcs.svg") center / contain no-repeat;
+  background: linear-gradient(116deg,#937440 8%,#c2a06b 38%,#8f836e 78%,#d4c199);
+  opacity: var(--mark-opacity,.07);
+  transform: translate3d(calc(-50% + var(--mark-x,0px)),-50%,0) rotate(-9deg);
+}
+.roster {
+  display: grid; width: 100%; grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: clamp(.65rem,1.35vw,1.6rem); align-items: start; position: relative; isolation: isolate;
+}
+.lawyer { min-width: 0; text-align: center; position: relative; }
+.business-card { display: block; width: 100%; border-radius: 3px; }
 .portrait {
-  display: block; position: relative; margin-inline: auto; overflow: hidden;
-  width: clamp(95px, 12vw, 188px); height: clamp(100px, 22svh, 220px);
-  background: radial-gradient(ellipse at 50% 89%,rgba(187,154,98,.18),transparent 72%);
+  display: block; position: relative; isolation: isolate; height: var(--portrait-height); min-height: 0;
+  margin-inline: auto; transform-origin: 50% 100%;
 }
-.portrait::after { content: ""; position: absolute; inset: auto 7% 0; height: 1px; background: linear-gradient(90deg,transparent,#b49660aa,transparent); }
-.monogram { position: absolute; inset: 0; display: grid; place-items: center; color: #ac915f; font-size: clamp(4rem, 6vw, 6.8rem); }
-.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
-.has-photo .monogram { visibility: hidden; }
-.lawyer h3 { font-size: clamp(1.6rem, 2.35vw, 2.7rem); margin-block-start: .33em; line-height: 1.4; }
-.role { display: block; color: var(--dark-gold); font-size: clamp(1.16rem, 1.54vw, 1.65rem); line-height: 1.3; }
-.card-thumb {
-  display: block; margin: clamp(.65rem,1.8svh,1.25rem) auto 0; width: min(100%,clamp(108px,12.4vw,178px)); height: auto;
-  border-radius: 3px; box-shadow: 0 5px 12px #5942191f, 0 0 0 1px #9c805530;
-  transition: box-shadow .2s ease, transform .2s ease;
+.portrait-photo {
+  position: absolute; inset: 0; display: block; margin-inline: auto;
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; max-width: min(100%,calc(var(--portrait-height) * .80));
 }
-.business-card:hover .card-thumb, .business-card:focus-visible .card-thumb { transform: translateY(-2px); box-shadow: 0 7px 16px #59421930, 0 0 0 1px #99753788; }
-.lawyer-phones { display: grid; justify-content: center; font-size: clamp(1.04rem, 1.25vw, 1.38rem); margin-block-start: .55em; color: #344758; line-height: 1.35; }
-.lawyer-phones a { padding-inline: .35em; }
+.portrait::after {
+  content: ""; position: absolute; inset: auto 4% 0; height: 1px;
+  background: linear-gradient(90deg,transparent,#ad91605e 22%,#ad91605e 78%,transparent);
+}
+.has-photo .folio { display: none; }
+.folio {
+  --folio-angle: -5deg; --folio-turn: -10deg;
+  position: absolute; left: 50%; bottom: 12%; width: min(89%, 40svh, 365px); aspect-ratio: 1.35;
+  transform: translateX(-50%) perspective(900px) rotateY(var(--folio-turn)) rotateZ(var(--folio-angle)) scale(var(--folio-scale,1));
+  transform-origin: center 85%;
+}
+.lawyer:nth-child(3) .folio { --folio-angle: 4deg; --folio-turn: 9deg; }
+.lawyer:nth-child(4) .folio { --folio-angle: -3deg; --folio-turn: 4deg; }
+.folio::before {
+  content: ""; position: absolute; bottom: 0; left: 8%; right: 4%; height: 18%;
+  background: radial-gradient(ellipse,#6651374d,transparent 67%); filter: blur(5px); transform: rotate(2deg);
+}
+.folio-case, .folio-lip {
+  position: absolute; left: 4%; width: 91%; border-radius: 4px;
+  box-shadow: 0 9px 17px -10px #3b372a85, inset 0 0 0 1px #a58a5f;
+  background: linear-gradient(117deg,#263c4d,#0e263b 58%,#233d50);
+}
+.folio-case { top: 26%; height: 57%; transform: rotate(2deg); }
+.folio-paper {
+  position: absolute; top: 5%; left: 8%; width: 86%; height: auto; border-radius: 2px;
+  box-shadow: 0 0 0 1px #b69d7366, 0 2px 5px #0a1e2d33;
+  transform: translateY(var(--paper-rise,0%)) rotate(-2deg); transform-origin: center bottom;
+}
+.folio-lip {
+  top: 59%; height: 28%; border-top: 1px solid #b89a62; transform: rotate(2deg);
+  background: linear-gradient(110deg,#213d51,#122b40 65%,#233b4b);
+}
+.folio-lip::before { content: ""; position: absolute; inset: 3px; border: 1px solid #bca36f45; border-radius: 2px; }
+.folio-lip::after { content: ""; position: absolute; inset: 19% 42%; background: url("./assets/emblem/arcs.svg") center / contain no-repeat; }
+.person-caption { display: block; padding-block-start: clamp(.45rem,1.2svh,1rem); }
+.name-line { display: block; position: relative; width: fit-content; max-width: 94%; margin-inline: auto; }
+.name { display: block; font-size: clamp(1.48rem,2vw,2.25rem); line-height: 1.35; }
+.card-symbol {
+  position: absolute; top: 54%; right: calc(100% + .35rem); transform: translateY(-50%);
+  color: var(--dark-gold); width: .92rem; height: .92rem; opacity: .78;
+}
+.role { display: block; color: var(--dark-gold); font-size: clamp(1.12rem,1.4vw,1.5rem); line-height: 1.3; }
+.business-card:hover .name, .business-card:focus-visible .name { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; text-decoration-color: #ad905b; }
+.lawyer-phones {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .8rem;
+  margin: .34em auto 0; max-width: 100%; color: #425365; font-size: clamp(1rem,1.17vw,1.25rem); line-height: 1.4;
+}
+.lawyer-phones a { display: inline-block; padding: .1em .18em; }
 .lawyer-phones a:hover, .contact-links a:hover { text-decoration: underline; text-underline-offset: .2em; }
-.has-motion .team { height: 365vh; height: 365svh; }
+.has-motion .team { height: 390vh; height: 390svh; }
 .has-motion .team-stage { position: sticky; top: 0; min-height: 0; height: 100vh; height: 100svh; }
-.has-motion .lawyer {
-  opacity: var(--visibility,0);
-  transform: translate3d(var(--offset-x,22px),var(--offset-y,12px),0);
+.has-motion .team-inner { height: 100%; }
+.has-motion .roster { transform: translate3d(var(--group-x,0px),0,0); }
+.has-motion .lawyer { opacity: var(--visible,0); }
+.has-motion .portrait {
+  transform: perspective(1150px) translate3d(var(--portrait-x,0px),var(--portrait-y,0px),0) rotateY(var(--turn,0deg)) scale(var(--portrait-scale,1));
+  filter: var(--portrait-filter,none);
+}
+.has-motion .person-caption, .has-motion .lawyer-phones { opacity: var(--caption,0); transform: translate3d(0,var(--caption-y,0px),0); }
+@media (max-width: 950px) {
+  .team-inner { width: calc(100% - 3.75rem); }
+  .roster { gap: .6rem; }
+  .card-symbol { position: static; transform: none; margin-inline-start: .23em; vertical-align: middle; }
+  .name { display: inline; }
+}
+@media (max-width: 1000px) {
+  .team { --portrait-height: min(66svh,calc(100svh - 166px),790px); }
+  .team-inner { width: min(calc(100% - 3.65rem),670px); padding-block: max(1rem,env(safe-area-inset-top),2.9svh) max(.8rem,env(safe-area-inset-bottom),2svh); gap: .35rem; }
+  .gallery-heading h2 { font-size: clamp(1.6rem,5.1vw,2.15rem); }
+  .team-stage { min-height: auto; }
+  .roster { grid-template-columns: 1fr; row-gap: 2.5rem; }
+  .studio-watermark { width: 77%; height: min(82svh,730px); top: 44%; }
+  .has-motion .team { height: 430vh; height: 430svh; }
+  .has-motion .roster-window { overflow: clip; }
+  .has-motion .roster { display: flex; gap: 0; transform: translate3d(var(--rail-x,0%),0,0); }
+  .has-motion .lawyer { flex: 0 0 100%; }
+  .folio { --folio-scale: 1; width: min(92%,51svh,460px); bottom: 22%; }
+  .name { font-size: clamp(1.65rem,6vw,2.25rem); }
+  .role { font-size: clamp(1.2rem,4.5vw,1.5rem); }
+  .lawyer-phones { font-size: clamp(1.05rem,3.5vw,1.32rem); }
+  .portrait-photo { max-width: min(100%,calc(var(--portrait-height) * .80)); }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .team { --portrait-height: min(64svh, calc(100svh - 115px)); }
+  .team-inner { padding-block: .5rem; gap: .1rem; }
+  .gallery-heading h2 { font-size: 1.5rem; }
+  .person-caption { padding-block-start: .2rem; }
+  .name { font-size: 1.32rem; }
+  .role, .lawyer-phones { font-size: 1rem; }
+  .lawyer-phones { margin-block-start: .15rem; }
+  .folio { bottom: 8%; }
 }
 .contact { min-height: 100vh; min-height: 100svh; display: grid; align-items: center; }
 .contact-inner { display: grid; grid-template-columns: .76fr 1.24fr; gap: clamp(2rem, 6vw, 6rem); align-items: center; padding-block: clamp(4rem,9vw,8rem); }
@@ -185,19 +346,6 @@ h2 { font-size: clamp(3.25rem, 6vw, 6.2rem); line-height: 1.2; }
   .mark-switch { right: max(1.1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); width: 40px; height: 40px; }
   .about-intro, .contact-inner { grid-template-columns: 1fr; gap: 2rem; }
   .about-image { width: min(100%,550px); }
-  .team-inner { width: min(100% - 2.8rem,670px); }
-  .team-stage { min-height: auto; }
-  .roster { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2rem 1rem; }
-  .has-motion .team { height: 480vh; height: 480svh; }
-  .has-motion .roster-window { overflow: clip; }
-  .has-motion .roster { display: flex; gap: 0; align-items: start; transform: translate3d(var(--rail-shift,0%),0,0); }
-  .has-motion .lawyer { flex: 0 0 100%; }
-  .portrait { width: clamp(135px,30vw,205px); height: clamp(150px,26svh,250px); }
-  .has-motion .card-thumb { width: clamp(145px,29vw,188px); }
-  .lawyer h3 { font-size: clamp(1.7rem,5.8vw,2.5rem); }
-  .role { font-size: 1.45rem; }
-  .lawyer-phones { font-size: 1.28rem; }
-  .monogram { font-size: 5.8rem; }
   .contact-inner { padding-block: 3.5rem; }
   .card-faces { grid-template-columns: 1fr; }
 }
@@ -209,15 +357,6 @@ h2 { font-size: clamp(3.25rem, 6vw, 6.2rem); line-height: 1.2; }
   .about-copy .lead { font-size: 1.65rem; }
   .section-subtitle { margin-block-start: .85em; }
   .card-dialog-inner { padding: .8rem 1rem; }
-}
-@media (max-height: 650px) and (min-width: 761px), (max-height: 650px) and (orientation: landscape) {
-  .team-inner { padding-block: .7rem; }
-  .team h2 { font-size: 2.8rem; margin-block-end: .4rem; }
-  .portrait { height: 17svh; width: 12.5svh; }
-  .monogram { font-size: 3.7rem; }
-  .lawyer h3 { font-size: 1.65rem; }
-  .role, .lawyer-phones { font-size: 1.05rem; }
-  .card-thumb, .has-motion .card-thumb { width: clamp(65px,17svh,112px); margin-block-start: .35rem; }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .home-layout { display: grid; grid-template-columns: 1.05fr 1fr; padding-block: 1rem; }
