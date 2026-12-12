@@ -313,7 +313,7 @@ markSwitch.addEventListener("click",() => {
 // Portraits sit between the permanent brand mark and the original printed card.
 async function loadPortraits() {
   try {
-    const response = await fetch("./assets/portraits/index.json?v=team-12");
+    const response = await fetch("./assets/portraits/index.json?v=team-14");
     if (!response.ok) return;
     const manifest = await response.json();
     for (const lawyer of lawyers) {
@@ -326,7 +326,7 @@ async function loadPortraits() {
         portrait.classList.remove("has-photo");
         continue;
       }
-      const src = "./assets/portraits/" + encodeURIComponent(filename);
+      const src = "./assets/portraits/" + encodeURIComponent(filename) + (/^(ali|karar|farouq)\.webp$/.test(filename) ? "?v=14" : "");
       if (existing?.getAttribute("src") === src && existing.complete && existing.naturalWidth) continue;
       const img = new Image();
       img.className = "portrait-photo";
@@ -381,6 +381,8 @@ let closingCard = false;
 const printBoxes = {
   profession: [703, 24, 808, 86], staffProfession: [703, 44, 808, 107],
   plainName: [358, 78, 808, 223],
+  departmentTitle: [690,20,808,78], departmentName: [370,78,808,182],
+  departmentOnlyName: [370,47,808,182], department: [460,182,808,248],
   directorName: [422, 86, 808, 186], deputyName: [360, 86, 808, 186], staffName: [345, 107, 808, 206],
   directorRole: [630, 186, 808, 248], deputyRole: [577, 186, 808, 248],
   phone: [436, 282, 808, 353], locality: [340, 362, 808, 416], street: [510, 416, 808, 482],
@@ -405,14 +407,16 @@ function printTarget(box, field, label, value, inEnvelope = false, shiftY = 0) {
 function frontTargets(container, member, phoneIndex = 0, inEnvelope = false) {
   const name = member.querySelector(".name").textContent;
   const role = member.querySelector(".role")?.textContent;
+  const department = member.querySelector(".department")?.textContent;
   const staff = role === "المحامي" || role === "المحامية";
   const director = member.id === "ali";
   const phone = member.querySelectorAll(".lawyer-phones a")[phoneIndex]?.getAttribute("href")?.slice(4);
-  const nameBox = !role ? "plainName" : staff ? "staffName" : director ? "directorName" : "deputyName";
+  const nameBox = department ? (role ? "departmentName" : "departmentOnlyName") : !role ? "plainName" : staff ? "staffName" : director ? "directorName" : "deputyName";
   const area = (box, key, label, value, shiftY) => printTarget(box, key, label, value, inEnvelope, shiftY);
   const fields = [];
-  if (role) fields.push(area(staff ? "staffProfession" : "profession", "profession", "اللقب", staff ? role : "المحامي"));
+  if (role) fields.push(area(department ? "departmentTitle" : staff ? "staffProfession" : "profession", "profession", "اللقب", staff ? role : "المحامي"));
   fields.push(area(nameBox, "name", "الاسم", name));
+  if (department) fields.push(area("department", "department", "القسم", department));
   if (role && !staff) fields.push(area(director ? "directorRole" : "deputyRole", "role", "المنصب", role));
   if (phone) fields.push(area("phone", "phone", "رقم الهاتف", phone));
   const addressShift = phone ? 0 : -47; // Matches the address group on the numberless card.

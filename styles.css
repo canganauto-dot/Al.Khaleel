@@ -200,9 +200,9 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
   transform-origin: var(--eye-x,50%) var(--eye-y,17%);
   transform: translate(calc(50% - var(--eye-x,50%)),calc(17% - var(--eye-y,17%))) scale(var(--head-scale,1));
 }
-.portrait-photo[src$="/ali.webp"] { --eye-x: 49%; --eye-y: 13.5%; --head-scale: 1.01; }
-.portrait-photo[src$="/karar.webp"] { --eye-x: 47%; --eye-y: 14.5%; --head-scale: .93; }
-.portrait-photo[src$="/farouq.webp"] { --eye-x: 43%; --eye-y: 17.9%; --head-scale: 1.02; }
+#ali .portrait-photo { --eye-x: 53%; --eye-y: 11.9%; --head-scale: 1.075; }
+#karar .portrait-photo { --eye-x: 52%; --eye-y: 16%; --head-scale: .94; }
+#farouq .portrait-photo { --eye-x: 43%; --eye-y: 17.8%; --head-scale: 1.02; }
 .portrait-photo[src$="/hashem.webp"] { --eye-x: 47%; --eye-y: 15.7%; --head-scale: .99; }
 .portrait-photo[src$="/sara.webp"] { --eye-x: 53%; --eye-y: 16.3%; --head-scale: 1.045; }
 .portrait-photo[src$="/maryam.webp"] { --eye-x: 49%; --eye-y: 17.2%; --head-scale: .965; }
