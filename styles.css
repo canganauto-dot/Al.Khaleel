@@ -217,7 +217,17 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
 }
 .portrait-mark { opacity: .15; transition: opacity .35s ease; }
 .marks-hidden .portrait-mark { opacity: 0; }
-.portrait-photo { z-index: 1; }
+/* Standing portraits: center the eyes at 17% of the shared frame height.
+   Use percentages in the bottom-aligned contain box for each source. */
+.portrait-photo {
+  z-index: 1;
+  transform-origin: var(--eye-x,50%) var(--eye-y,17%);
+  transform: translate(calc(50% - var(--eye-x,50%)),calc(17% - var(--eye-y,17%))) scale(var(--head-scale,1));
+}
+.portrait-photo[src$="/ali.webp"] { --eye-x: 51.5%; --eye-y: 17.4%; }
+.portrait-photo[src$="/karar.webp"] { --eye-x: 47%; --eye-y: 14.5%; --head-scale: .93; }
+.portrait-photo[src$="/farouq.webp"] { --eye-x: 43%; --eye-y: 17.9%; --head-scale: 1.02; }
+.portrait-photo[src$="/hashem.webp"] { --eye-x: 50%; --eye-y: 21%; --head-scale: 1.09; }
 .folio {
   --folio-angle: -5deg; --folio-turn: -10deg; z-index: 1; grid-row: 2;
   position: relative; display: block; width: 100%; aspect-ratio: 1.35;

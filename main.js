@@ -266,7 +266,7 @@ markSwitch.addEventListener("click",() => {
 // Portraits sit between the permanent brand mark and the original printed card.
 async function loadPortraits() {
   try {
-    const response = await fetch("./assets/portraits/index.json");
+    const response = await fetch("./assets/portraits/index.json?v=team-8");
     if (!response.ok) return;
     const manifest = await response.json();
     for (const lawyer of lawyers) {
