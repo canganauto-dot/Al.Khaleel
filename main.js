@@ -313,7 +313,7 @@ markSwitch.addEventListener("click",() => {
 // Portraits sit between the permanent brand mark and the original printed card.
 async function loadPortraits() {
   try {
-    const response = await fetch("./assets/portraits/index.json?v=team-11");
+    const response = await fetch("./assets/portraits/index.json?v=team-12");
     if (!response.ok) return;
     const manifest = await response.json();
     for (const lawyer of lawyers) {
@@ -380,6 +380,7 @@ let closingCard = false;
 // Boxes in the original 856 × 539.8 print artwork, padded into the gaps between lines.
 const printBoxes = {
   profession: [703, 24, 808, 86], staffProfession: [703, 44, 808, 107],
+  plainName: [358, 78, 808, 223],
   directorName: [422, 86, 808, 186], deputyName: [360, 86, 808, 186], staffName: [345, 107, 808, 206],
   directorRole: [630, 186, 808, 248], deputyRole: [577, 186, 808, 248],
   phone: [436, 282, 808, 353], locality: [340, 362, 808, 416], street: [510, 416, 808, 482],
@@ -403,17 +404,16 @@ function printTarget(box, field, label, value, inEnvelope = false, shiftY = 0) {
 }
 function frontTargets(container, member, phoneIndex = 0, inEnvelope = false) {
   const name = member.querySelector(".name").textContent;
-  const role = member.querySelector(".role").textContent;
+  const role = member.querySelector(".role")?.textContent;
   const staff = role === "المحامي" || role === "المحامية";
   const director = member.id === "ali";
   const phone = member.querySelectorAll(".lawyer-phones a")[phoneIndex]?.getAttribute("href")?.slice(4);
-  const nameBox = staff ? "staffName" : director ? "directorName" : "deputyName";
+  const nameBox = !role ? "plainName" : staff ? "staffName" : director ? "directorName" : "deputyName";
   const area = (box, key, label, value, shiftY) => printTarget(box, key, label, value, inEnvelope, shiftY);
-  const fields = [
-    area(staff ? "staffProfession" : "profession", "profession", "اللقب", staff ? role : "المحامي"),
-    area(nameBox, "name", "الاسم", name)
-  ];
-  if (!staff) fields.push(area(director ? "directorRole" : "deputyRole", "role", "المنصب", role));
+  const fields = [];
+  if (role) fields.push(area(staff ? "staffProfession" : "profession", "profession", "اللقب", staff ? role : "المحامي"));
+  fields.push(area(nameBox, "name", "الاسم", name));
+  if (role && !staff) fields.push(area(director ? "directorRole" : "deputyRole", "role", "المنصب", role));
   if (phone) fields.push(area("phone", "phone", "رقم الهاتف", phone));
   const addressShift = phone ? 0 : -47; // Matches the address group on the numberless card.
   fields.push(
@@ -535,10 +535,9 @@ for (const member of lawyers) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !dialog.showModal) return;
     event.preventDefault();
     cardSource = member;
-    const name = member.querySelector(".name").textContent;
-    const title = member.querySelector(".role").textContent === "المحامية" ? "المحامية" : "المحامي";
-    document.getElementById("card-name").textContent = "بطاقة " + title + " " + name;
-    front.alt = "وجه بطاقة " + title + " " + name;
+    const label = link.getAttribute("aria-label").replace(/^فتح /, "");
+    document.getElementById("card-name").textContent = label;
+    front.alt = "وجه " + label;
     variant.hidden = member.id !== "ali";
     chooseFront(false);
     closingCard = false;

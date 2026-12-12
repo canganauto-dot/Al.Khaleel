@@ -163,7 +163,7 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
   position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   white-space: nowrap; clip-path: inset(50%); overflow: hidden; border: 0;
 }
-.roster { --gap: clamp(.5rem,1vw,1rem); width: 100%; display: grid; grid-template-columns: repeat(var(--member-count,5),minmax(0,1fr)); gap: var(--gap); align-items: end; position: relative; isolation: isolate; }
+.roster { --gap: clamp(.5rem,1vw,1rem); width: 100%; display: grid; grid-template-columns: repeat(var(--member-count,6),minmax(0,1fr)); gap: var(--gap); align-items: end; position: relative; isolation: isolate; }
 .lawyer { min-width: 0; position: relative; text-align: center; }
 .business-card { position: absolute; inset: 0; display: block; border-radius: 3px; }
 .portrait { display: block; position: relative; isolation: isolate; height: var(--portrait-height); margin-inline: auto; transform-origin: 50% 91%; }
@@ -205,6 +205,7 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
 .portrait-photo[src$="/farouq.webp"] { --eye-x: 43%; --eye-y: 17.9%; --head-scale: 1.02; }
 .portrait-photo[src$="/hashem.webp"] { --eye-x: 47%; --eye-y: 15.7%; --head-scale: .99; }
 .portrait-photo[src$="/sara.webp"] { --eye-x: 53%; --eye-y: 16.3%; --head-scale: 1.045; }
+.portrait-photo[src$="/maryam.webp"] { --eye-x: 49%; --eye-y: 17.2%; --head-scale: .965; }
 .folio {
   --folio-angle: -5deg; --folio-turn: -10deg; z-index: 1; grid-row: 2;
   position: relative; display: block; width: 100%; aspect-ratio: 1.35;
@@ -363,7 +364,7 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
 .scene-deck .team-inner { height: 100%; min-height: 0; }
 .scene-deck .roster-window { min-height: 0; }
 @media (min-width: 1001px) {
-  .scene-deck .team { --portrait-height: min(83svh,calc(100svh - 98px),38vw,950px); }
+  .scene-deck .team { --portrait-height: min(83svh,calc(100svh - 98px),31vw,950px); }
 }
 .scene-deck .roster {
   transform: translate3d(calc((100% + var(--gap)) * var(--offset,0)),0,0);
