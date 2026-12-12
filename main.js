@@ -26,7 +26,6 @@ function displayTeam(index) {
   const gap = parseFloat(getComputedStyle(roster).columnGap) || 0;
   const column = (roster.clientWidth + gap) / count;
   roster.style.setProperty("--group-x", -(count - index - 1) * column / 2 + "px");
-  roster.style.setProperty("--rail-x", index * 100 + "%");
   team.style.setProperty("--gallery-progress", String((index + 1) / count));
   team.style.setProperty("--light-x", (index / (count - 1) - .5) * 10 + "%");
   lawyers.forEach((member, i) => {
@@ -55,20 +54,46 @@ function paintStep(target, focus = false) {
     target.focus({preventScroll: true});
   }
 }
-function fallbackTurn(outgoing, incoming, forward) {
+// Keep the backdrops still. The foreground travels through one continuous
+// vertical space, with the artwork settling just behind the type.
+function flowBetween(outgoing, incoming, direction) {
   outgoing.classList.add("is-leaving");
   incoming.classList.add("is-entering");
-  const mask = forward
-    ? ["polygon(0 105%,33% 105%,33% 105%,67% 105%,67% 105%,100% 105%,100% 101%,0 101%)","polygon(0 92%,33% 79%,33% 65%,67% 53%,67% 39%,100% 27%,100% 101%,0 101%)","polygon(0 -1%,33% -1%,33% -1%,67% -1%,67% -1%,100% -1%,100% 101%,0 101%)"]
-    : ["polygon(0 -1%,100% -1%,100% -1%,67% -1%,67% -1%,33% -1%,33% -1%,0 -1%)","polygon(0 -1%,100% -1%,100% 18%,67% 29%,67% 43%,33% 55%,33% 69%,0 80%)","polygon(0 -1%,100% -1%,100% 101%,67% 101%,67% 101%,33% 101%,33% 101%,0 101%)"];
-  const timing = {duration:640, easing:"cubic-bezier(.32,.05,.19,1)", fill:"both"};
-  const cover = incoming.animate(mask.map(clipPath => ({clipPath})), timing);
-  const shade = outgoing.animate([{opacity:1,transform:"none"},{opacity:.8,transform:"scale(.975)"}], timing);
-  const clean = () => {
-    cover.cancel(); shade.cancel();
-    outgoing.classList.remove("is-leaving"); incoming.classList.remove("is-entering");
+  const effects = [];
+  const duration = 760;
+  const drift = (distance) => `translate3d(0,${direction * distance}vh,0)`;
+  const play = (element, frames, options) => {
+    effects.push(element.animate(frames, {duration, fill:"both", ...options}));
   };
-  return {finished: Promise.all([cover.finished, shade.finished]).catch(() => {}), stop: clean};
+  play(incoming, [{opacity:0}, {opacity:1}], {
+    duration: 550, easing: "cubic-bezier(.4,0,.24,1)"
+  });
+  play(outgoing.querySelector(".page-width"), [
+    {transform:drift(0), opacity:1, filter:"blur(0px)"},
+    {transform:drift(-40), opacity:0, filter:"blur(10px)"}
+  ], {duration:440, easing:"cubic-bezier(.35,0,.44,1)"});
+  play(incoming.querySelector(".page-width"), [
+    {transform:drift(47), opacity:0, filter:"blur(11px)"},
+    {transform:drift(0), opacity:1, filter:"blur(0px)"}
+  ], {delay:110, duration:duration-110, easing:"cubic-bezier(.19,.67,.18,1)"});
+  for (const chapter of [outgoing, incoming]) {
+    const artwork = chapter.querySelector(".emblem, .about-image, .roster-window, .atlas");
+    if (!artwork) continue;
+    const entering = chapter === incoming;
+    play(artwork, entering ? [
+      {transform:drift(14) + " scale(.965)"}, {transform:"none"}
+    ] : [
+      {transform:"none"}, {transform:drift(12) + " scale(1.05)"}
+    ], entering ? {easing:"cubic-bezier(.33,.04,.18,1)"} : {duration:440,easing:"ease-in-out"});
+  }
+  return {
+    finished: Promise.allSettled(effects.map(effect => effect.finished)),
+    stop() {
+      effects.forEach(effect => effect.cancel());
+      outgoing.classList.remove("is-leaving");
+      incoming.classList.remove("is-entering");
+    }
+  };
 }
 async function go(target, {historyMode = "replace", hash = scenes[target], focus = false, explicit = false} = {}) {
   if (target < 0 || target >= scenes.length || document.querySelector("dialog[open]")) return;
@@ -84,7 +109,6 @@ async function go(target, {historyMode = "replace", hash = scenes[target], focus
   const from = sectionFor(old), to = sectionFor(target);
   const passFocus = focus || (from !== to && from.contains(document.activeElement)) ||
     (from === team && to === team && compact.matches && roster.contains(document.activeElement));
-  root.dataset.travel = target < old ? "up" : "down";
   const change = () => { if (ticket === generation) paintStep(target, passFocus); };
   moving = true;
   motionStart = now();
@@ -92,14 +116,10 @@ async function go(target, {historyMode = "replace", hash = scenes[target], focus
     if (reduceMotion.matches || old === target) change();
     else if (from === to) {
       change();
-      await new Promise(resolve => setTimeout(resolve, 400));
-    } else if (document.startViewTransition) {
-      const turn = document.startViewTransition(change);
-      movement = {stop: () => turn.skipTransition()};
-      await turn.finished;
+      await new Promise(resolve => setTimeout(resolve, 510));
     } else if (to.animate) {
       change();
-      movement = fallbackTurn(from, to, target > old);
+      movement = flowBetween(from, to, Math.sign(target - old));
       await movement.finished;
     } else change();
   } catch {
@@ -168,35 +188,51 @@ window.addEventListener("wheel",event => {
 },{passive:false});
 
 let touch;
-window.addEventListener("touchstart",event => {
+// Let a short vertical drag move the live content before the handoff.
+// A cancelled or boundary gesture eases back without changing the route.
+function releaseFinger() {
+  const preview = touch?.preview;
+  if (preview) {
+    preview.style.removeProperty("translate");
+    preview.animate([{translate:touch.offset}, {translate:"0 0"}],
+      {duration:220, easing:"cubic-bezier(.2,.65,.25,1)"});
+  }
   touch = undefined;
+}
+window.addEventListener("touchstart",event => {
+  releaseFinger();
   if (event.touches.length > 1) { event.preventDefault(); return; }
   if (document.querySelector("dialog[open]")) return;
   const finger = event.touches[0];
-  touch = {id:finger.identifier, x:finger.clientX, y:finger.clientY, origin:event.target, reading: false};
+  touch = {id:finger.identifier, x:finger.clientX, y:finger.clientY, origin:event.target};
 },{passive:false});
 function trackFinger(finger, event) {
-  if (!touch || touch.reading || !finger || finger.identifier !== touch.id) return;
+  if (!touch || !finger || finger.identifier !== touch.id) return;
   const up = touch.y - finger.clientY, right = finger.clientX - touch.x;
   const vertical = Math.abs(up) >= Math.abs(right);
   if (Math.max(Math.abs(right), Math.abs(up)) < 7) return;
-  if (vertical && canReadInside(touch.origin, up)) { touch.reading = true; return; }
+  if (vertical && canReadInside(touch.origin, up)) { releaseFinger(); return; }
   if (event.cancelable) event.preventDefault();
   const travel = vertical ? up : right;
+  if (vertical && !moving && !(compact.matches && sectionFor(step) === team) && !reduceMotion.matches && root.animate) {
+    touch.preview = sectionFor(step).querySelector(".page-width");
+    touch.offset = "0 " + Math.max(-18,Math.min(18,-up * .68)) + "px";
+    touch.preview.style.translate = touch.offset;
+  }
   if (Math.abs(travel) < 27) return;
-  touch = undefined;
+  releaseFinger();
   swallowTapUntil = now() + 500;
   go(step + Math.sign(travel));
 }
 window.addEventListener("touchmove",event => {
-  if (event.touches.length > 1) { touch = undefined; event.preventDefault(); return; }
+  if (event.touches.length > 1) { releaseFinger(); event.preventDefault(); return; }
   trackFinger(event.touches[0], event);
 },{passive:false});
 window.addEventListener("touchend",event => {
   trackFinger(event.changedTouches[0], event);
-  touch = undefined;
+  releaseFinger();
 },{passive:false});
-window.addEventListener("touchcancel",() => { touch = undefined; },{passive:true});
+window.addEventListener("touchcancel",releaseFinger,{passive:true});
 for (const type of ["gesturestart","gesturechange"]) window.addEventListener(type,e => e.preventDefault(),{passive:false});
 document.addEventListener("click",event => {
   if (event.detail && now() < swallowTapUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
@@ -266,7 +302,7 @@ markSwitch.addEventListener("click",() => {
 // Portraits sit between the permanent brand mark and the original printed card.
 async function loadPortraits() {
   try {
-    const response = await fetch("./assets/portraits/index.json?v=team-9");
+    const response = await fetch("./assets/portraits/index.json?v=flow-10");
     if (!response.ok) return;
     const manifest = await response.json();
     for (const lawyer of lawyers) {

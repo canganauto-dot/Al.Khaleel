@@ -71,33 +71,9 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
 .scene-deck main > section.is-entering { z-index: 2; }
 .scene-deck main > section > .chapter-surface { width: 100%; min-height: 0; height: 100%; overflow: clip; }
 .scene-deck section, .scene-deck .scene-nav { touch-action: manipulation; }
-.scene-deck .scene-nav { view-transition-name: wayfinding; }
+.scene-deck main > section.is-entering { pointer-events: none; }
 .scene-deck .home-surface, .scene-deck .team-stage { touch-action: none; }
 .scene-deck #card-dialog { touch-action: pan-y; }
-:root { --travel: 1; }
-:root[data-travel="up"] { --travel: -1; }
-::view-transition-group(root) { animation: none; }
-::view-transition-image-pair(root) { isolation: isolate; }
-::view-transition-old(root) { mix-blend-mode: normal; animation: leave-scene 650ms cubic-bezier(.29,.04,.3,1) both; }
-::view-transition-new(root) { mix-blend-mode: normal; animation: open-leaves 710ms cubic-bezier(.32,.05,.19,1) both; }
-:root[data-travel="up"]::view-transition-new(root) { animation-name: close-leaves; }
-::view-transition-group(wayfinding) { z-index: 2; animation: none; }
-::view-transition-old(wayfinding) { animation: none; opacity: 0; }
-::view-transition-new(wayfinding) { animation: none; }
-@keyframes leave-scene {
-  0% { transform: none; filter: none; }
-  100% { transform: scale(.965) translateY(calc(var(--travel) * -1.5vh)); filter: brightness(.83) blur(3px); }
-}
-@keyframes open-leaves {
-  0% { clip-path: polygon(0 105%,33.34% 105%,33.34% 105%,66.67% 105%,66.67% 105%,100% 105%,100% 105%,0 105%); }
-  43% { clip-path: polygon(0 92%,33.34% 79%,33.34% 65%,66.67% 53%,66.67% 39%,100% 27%,100% 105%,0 105%); }
-  100% { clip-path: polygon(0 -1%,33.34% -1%,33.34% -1%,66.67% -1%,66.67% -1%,100% -1%,100% 105%,0 105%); }
-}
-@keyframes close-leaves {
-  0% { clip-path: polygon(0 -1%,100% -1%,100% -1%,66.67% -1%,66.67% -1%,33.34% -1%,33.34% -1%,0 -1%); }
-  43% { clip-path: polygon(0 -1%,100% -1%,100% 18%,66.67% 29%,66.67% 43%,33.34% 55%,33.34% 69%,0 80%); }
-  100% { clip-path: polygon(0 -1%,100% -1%,100% 105%,66.67% 105%,66.67% 105%,33.34% 105%,33.34% 105%,0 105%); }
-}
 #card-dialog[open] .card-faces figure:nth-child(2) { animation: unfold-card 560ms cubic-bezier(.18,.76,.2,1) backwards; transform-origin: center 80%; }
 #card-dialog[open] .card-faces figure:nth-child(2) { animation-delay: 75ms; }
 @keyframes unfold-card {
@@ -385,9 +361,31 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
 .scene-deck .home-layout { min-height: 0; max-height: 100%; }
 .scene-deck .team-inner { height: 100%; min-height: 0; }
 .scene-deck .roster-window { min-height: 0; }
-.scene-deck .roster { transform: translate3d(var(--group-x,0px),0,0); transition: transform .47s cubic-bezier(.22,.75,.22,1); }
-.scene-deck .lawyer { opacity: 0; transform: translate3d(-24px,9px,0); transition: transform .46s cubic-bezier(.22,.75,.22,1), opacity .35s ease; }
-.scene-deck .lawyer.is-shown { opacity: 1; transform: translate3d(0,0,0); }
+.scene-deck .roster {
+  transform: translate3d(var(--group-x,0px),0,0);
+  transition: transform .55s cubic-bezier(.23,.72,.24,1);
+}
+.scene-deck .lawyer {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .26s ease;
+}
+.scene-deck .lawyer.is-shown { opacity: 1; pointer-events: auto; z-index: 1; }
+.scene-deck .portrait-frame {
+  transform-origin: center bottom;
+  transform: translateY(19%) scale(.95);
+  filter: blur(6px);
+  transition: transform .42s ease, filter .28s ease;
+}
+.scene-deck .is-shown .portrait-frame {
+  transform: none;
+  filter: none;
+  transition: transform .58s cubic-bezier(.19,.85,.25,1), filter .4s ease;
+}
+.scene-deck .lawyer:not(.is-shown) .folio-stock { translate: 0 44%; }
+.scene-deck .folio-stock { transition: translate .38s ease, transform .24s ease-out; }
+.scene-deck .is-shown .folio-stock { transition-delay: .12s, 0s; }
+.scene-deck .is-entering .roster { transition: none; }
 .scene-deck .folio-paper { --paper-rise: 0%; }
 .scene-deck .gallery-rule::after { transition: transform .48s ease; }
 .scene-deck .studio-light { transition: transform .55s ease; }
@@ -398,8 +396,8 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
 .scene-deck .map-link { overflow: hidden; }
 @media (max-width: 1000px) {
   .scene-deck .roster-window { overflow: clip; }
-  .scene-deck .roster { display: flex; gap: 0; transform: translate3d(var(--rail-x,0%),0,0); }
-  .scene-deck .lawyer { flex: 0 0 100%; }
+  .scene-deck .roster { gap: 0; transform: none; }
+  .scene-deck .lawyer { grid-area: 1 / 1; }
 }
 @media (max-width: 1000px), (max-height: 760px) {
   .scene-deck .about-inner { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); gap: clamp(.65rem,2.6dvh,2rem); padding-block: max(1rem,4dvh,env(safe-area-inset-top)) max(1rem,3dvh,env(safe-area-inset-bottom)); }
