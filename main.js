@@ -316,7 +316,7 @@ markSwitch.addEventListener("click",() => {
 // Portraits sit between the permanent brand mark and the original printed card.
 async function loadPortraits() {
   try {
-    const response = await fetch("./assets/portraits/index.json?v=team-15");
+    const response = await fetch("./assets/portraits/index.json?v=team-16");
     if (!response.ok) return;
     const manifest = await response.json();
     for (const lawyer of lawyers) {
@@ -329,7 +329,7 @@ async function loadPortraits() {
         portrait.classList.remove("has-photo");
         continue;
       }
-      const src = "./assets/portraits/" + encodeURIComponent(filename) + (filename === "ali.webp" ? "?v=15" : /^(karar|farouq)\.webp$/.test(filename) ? "?v=14" : "");
+      const src = "./assets/portraits/" + encodeURIComponent(filename) + (filename === "ali.webp" ? "?v=16" : /^(karar|farouq)\.webp$/.test(filename) ? "?v=14" : "");
       if (existing?.getAttribute("src") === src && existing.complete && existing.naturalWidth) continue;
       const img = new Image();
       img.className = "portrait-photo";
