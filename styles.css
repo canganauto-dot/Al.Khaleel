@@ -200,7 +200,7 @@ html.scene-deck { overflow: hidden; scrollbar-gutter: auto; overscroll-behavior:
   transform-origin: var(--eye-x,50%) var(--eye-y,17%);
   transform: translate(calc(50% - var(--eye-x,50%)),calc(17% - var(--eye-y,17%))) scale(var(--head-scale,1));
 }
-#ali .portrait-photo { --eye-x: 53%; --eye-y: 11.9%; --head-scale: 1.075; }
+#ali .portrait-photo { --eye-x: 50%; --eye-y: 14.4%; --head-scale: .975; }
 #karar .portrait-photo { --eye-x: 52%; --eye-y: 16%; --head-scale: .94; }
 #farouq .portrait-photo { --eye-x: 43%; --eye-y: 17.8%; --head-scale: 1.02; }
 .portrait-photo[src$="/hashem.webp"] { --eye-x: 47%; --eye-y: 15.7%; --head-scale: .99; }

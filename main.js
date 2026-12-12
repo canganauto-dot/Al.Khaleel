@@ -14,7 +14,10 @@ const scenes = ["home", "about", ...lawyers.map(member => member.id), "contact"]
 const teamStart = scenes.indexOf(lawyers[0].id);
 const sectionFor = step => step >= teamStart && step < teamStart + lawyers.length ? team : document.getElementById(scenes[step]);
 const stepFor = hash => hash === "team" ? teamStart : Math.max(0, scenes.indexOf(hash));
-let step = stepFor(location.hash.slice(1));
+// Start every fresh visit on the logo. Keep history navigation within the visit.
+history.scrollRestoration = "manual";
+if (location.hash) history.replaceState(null, "", location.href.split("#")[0]);
+let step = 0;
 let movement;
 let generation = 0;
 let moving = false;
@@ -313,7 +316,7 @@ markSwitch.addEventListener("click",() => {
 // Portraits sit between the permanent brand mark and the original printed card.
 async function loadPortraits() {
   try {
-    const response = await fetch("./assets/portraits/index.json?v=team-14");
+    const response = await fetch("./assets/portraits/index.json?v=team-15");
     if (!response.ok) return;
     const manifest = await response.json();
     for (const lawyer of lawyers) {
@@ -326,7 +329,7 @@ async function loadPortraits() {
         portrait.classList.remove("has-photo");
         continue;
       }
-      const src = "./assets/portraits/" + encodeURIComponent(filename) + (/^(ali|karar|farouq)\.webp$/.test(filename) ? "?v=14" : "");
+      const src = "./assets/portraits/" + encodeURIComponent(filename) + (filename === "ali.webp" ? "?v=15" : /^(karar|farouq)\.webp$/.test(filename) ? "?v=14" : "");
       if (existing?.getAttribute("src") === src && existing.complete && existing.naturalWidth) continue;
       const img = new Image();
       img.className = "portrait-photo";
