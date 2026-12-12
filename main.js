@@ -6,6 +6,7 @@ const dots = [...navigation.querySelectorAll("a")];
 const team = document.getElementById("team");
 const roster = team.querySelector(".roster");
 const lawyers = [...roster.querySelectorAll(".lawyer")];
+roster.style.setProperty("--member-count",lawyers.length);
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const compact = matchMedia("(max-width: 1000px)");
 const root = document.documentElement;
@@ -17,17 +18,16 @@ let step = stepFor(location.hash.slice(1));
 let movement;
 let generation = 0;
 let moving = false;
+let pendingStep = null;
 let motionStart = 0;
 let swallowTapUntil = 0;
 const now = () => performance.now();
 
 function displayTeam(index) {
   const count = lawyers.length;
-  const gap = parseFloat(getComputedStyle(roster).columnGap) || 0;
-  const column = (roster.clientWidth + gap) / count;
-  roster.style.setProperty("--group-x", -(count - index - 1) * column / 2 + "px");
+  roster.style.setProperty("--offset", (index + 1 - count) / (2 * count));
   team.style.setProperty("--gallery-progress", String((index + 1) / count));
-  team.style.setProperty("--light-x", (index / (count - 1) - .5) * 10 + "%");
+  team.style.setProperty("--light-x", (index / Math.max(1, count - 1) - .5) * 10 + "%");
   lawyers.forEach((member, i) => {
     const shown = compact.matches ? i === index : i <= index;
     member.classList.toggle("is-shown", shown);
@@ -56,35 +56,35 @@ function paintStep(target, focus = false) {
 }
 // Keep the backdrops still. The foreground travels through one continuous
 // vertical space, with the artwork settling just behind the type.
-function flowBetween(outgoing, incoming, direction) {
+function flowBetween(outgoing, incoming, direction, startY) {
   outgoing.classList.add("is-leaving");
   incoming.classList.add("is-entering");
   const effects = [];
-  const duration = 760;
+  const duration = 510;
   const drift = (distance) => `translate3d(0,${direction * distance}vh,0)`;
   const play = (element, frames, options) => {
     effects.push(element.animate(frames, {duration, fill:"both", ...options}));
   };
   play(incoming, [{opacity:0}, {opacity:1}], {
-    duration: 550, easing: "cubic-bezier(.4,0,.24,1)"
+    duration: 380, easing: "cubic-bezier(.4,0,.24,1)"
   });
   play(outgoing.querySelector(".page-width"), [
-    {transform:drift(0), opacity:1, filter:"blur(0px)"},
-    {transform:drift(-40), opacity:0, filter:"blur(10px)"}
-  ], {duration:440, easing:"cubic-bezier(.35,0,.44,1)"});
+    {transform:"translate3d(0," + startY + "px,0)", opacity:1},
+    {transform:drift(-23), opacity:0}
+  ], {duration:315, easing:"cubic-bezier(.35,0,.44,1)"});
   play(incoming.querySelector(".page-width"), [
-    {transform:drift(47), opacity:0, filter:"blur(11px)"},
-    {transform:drift(0), opacity:1, filter:"blur(0px)"}
-  ], {delay:110, duration:duration-110, easing:"cubic-bezier(.19,.67,.18,1)"});
+    {transform:drift(27), opacity:0},
+    {transform:drift(0), opacity:1}
+  ], {delay:55, duration:duration-55, easing:"cubic-bezier(.19,.67,.18,1)"});
   for (const chapter of [outgoing, incoming]) {
     const artwork = chapter.querySelector(".emblem, .about-image, .roster-window, .atlas");
     if (!artwork) continue;
     const entering = chapter === incoming;
     play(artwork, entering ? [
-      {transform:drift(14) + " scale(.965)"}, {transform:"none"}
+      {transform:drift(8)}, {transform:"none"}
     ] : [
-      {transform:"none"}, {transform:drift(12) + " scale(1.05)"}
-    ], entering ? {easing:"cubic-bezier(.33,.04,.18,1)"} : {duration:440,easing:"ease-in-out"});
+      {transform:"none"}, {transform:drift(7)}
+    ], entering ? {easing:"cubic-bezier(.33,.04,.18,1)"} : {duration:315,easing:"ease-in-out"});
   }
   return {
     finished: Promise.allSettled(effects.map(effect => effect.finished)),
@@ -95,9 +95,14 @@ function flowBetween(outgoing, incoming, direction) {
     }
   };
 }
-async function go(target, {historyMode = "replace", hash = scenes[target], focus = false, explicit = false} = {}) {
+async function go(target, {historyMode = "replace", hash = scenes[target], focus = false, explicit = false, startY = 0} = {}) {
   if (target < 0 || target >= scenes.length || document.querySelector("dialog[open]")) return;
-  if (moving && !explicit) return;
+  // Buffer just one distinct gesture near the end of a transition.
+  if (moving && !explicit) {
+    if (now() - motionStart > 180) pendingStep = target;
+    return;
+  }
+  pendingStep = null;
   const old = step;
   if (historyMode !== "none" && location.hash !== "#" + hash) {
     history[historyMode === "push" ? "pushState" : "replaceState"](null, "", "#" + hash);
@@ -116,10 +121,10 @@ async function go(target, {historyMode = "replace", hash = scenes[target], focus
     if (reduceMotion.matches || old === target) change();
     else if (from === to) {
       change();
-      await new Promise(resolve => setTimeout(resolve, 510));
+      await new Promise(resolve => setTimeout(resolve, 340));
     } else if (to.animate) {
       change();
-      movement = flowBetween(from, to, Math.sign(target - old));
+      movement = flowBetween(from, to, Math.sign(target - old), startY);
       await movement.finished;
     } else change();
   } catch {
@@ -129,6 +134,7 @@ async function go(target, {historyMode = "replace", hash = scenes[target], focus
       movement?.stop();
       movement = undefined;
       moving = false;
+      if (pendingStep !== null) go(pendingStep);
     }
   }
 }
@@ -175,11 +181,10 @@ window.addEventListener("wheel",event => {
   if (!horizontal && canReadInside(event.target, raw)) return;
   event.preventDefault();
   const time = now();
-  if (time - lastWheel > 175 || (Math.sign(raw) !== Math.sign(wheelDistance) && time - motionStart > 450)) {
+  if (time - lastWheel > 175 || (Math.sign(raw) !== Math.sign(wheelDistance) && time - motionStart > 280)) {
     wheelDistance = 0; wheelUsed = false;
   }
   lastWheel = time;
-  if (moving) { wheelUsed = true; return; }
   if (wheelUsed) return;
   wheelDistance += raw * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
   if (Math.abs(wheelDistance) < 9) return;
@@ -214,15 +219,21 @@ function trackFinger(finger, event) {
   if (vertical && canReadInside(touch.origin, up)) { releaseFinger(); return; }
   if (event.cancelable) event.preventDefault();
   const travel = vertical ? up : right;
-  if (vertical && !moving && !(compact.matches && sectionFor(step) === team) && !reduceMotion.matches && root.animate) {
+  if (vertical && !moving && sectionFor(step) !== team && !reduceMotion.matches && root.animate) {
     touch.preview = sectionFor(step).querySelector(".page-width");
-    touch.offset = "0 " + Math.max(-18,Math.min(18,-up * .68)) + "px";
+    touch.startY = Math.max(-15,Math.min(15,-up * .68));
+    touch.offset = "0 " + touch.startY + "px";
     touch.preview.style.translate = touch.offset;
   }
-  if (Math.abs(travel) < 27) return;
-  releaseFinger();
-  swallowTapUntil = now() + 500;
-  go(step + Math.sign(travel));
+  if (Math.abs(travel) < 21) return;
+  const target = step + Math.sign(travel);
+  const startY = touch.startY || 0;
+  if (touch.preview && sectionFor(target)) {
+    touch.preview.style.removeProperty("translate");
+    touch = undefined;
+  } else releaseFinger();
+  swallowTapUntil = now() + 300;
+  go(target, {startY});
 }
 window.addEventListener("touchmove",event => {
   if (event.touches.length > 1) { releaseFinger(); event.preventDefault(); return; }
@@ -302,7 +313,7 @@ markSwitch.addEventListener("click",() => {
 // Portraits sit between the permanent brand mark and the original printed card.
 async function loadPortraits() {
   try {
-    const response = await fetch("./assets/portraits/index.json?v=flow-10");
+    const response = await fetch("./assets/portraits/index.json?v=team-11");
     if (!response.ok) return;
     const manifest = await response.json();
     for (const lawyer of lawyers) {
@@ -374,7 +385,7 @@ const printBoxes = {
   phone: [436, 282, 808, 353], locality: [340, 362, 808, 416], street: [510, 416, 808, 482],
   company: [164, 406, 691, 499]
 };
-function printTarget(box, field, label, value, inEnvelope = false) {
+function printTarget(box, field, label, value, inEnvelope = false, shiftY = 0) {
   const [left, top, right, bottom] = printBoxes[box];
   const button = document.createElement("button");
   button.type = "button";
@@ -385,7 +396,7 @@ function printTarget(box, field, label, value, inEnvelope = false) {
   button.setAttribute("aria-label", "نسخ " + label + "، " + value);
   if (inEnvelope) button.tabIndex = -1; // Keyboard users open the full-size card, where every line is in the tab order.
   Object.assign(button.style, {
-    left: left / 856 * 100 + "%", top: top / 539.8 * 100 + "%",
+    left: left / 856 * 100 + "%", top: (top + shiftY) / 539.8 * 100 + "%",
     width: (right - left) / 856 * 100 + "%", height: (bottom - top) / 539.8 * 100 + "%"
   });
   return button;
@@ -393,20 +404,21 @@ function printTarget(box, field, label, value, inEnvelope = false) {
 function frontTargets(container, member, phoneIndex = 0, inEnvelope = false) {
   const name = member.querySelector(".name").textContent;
   const role = member.querySelector(".role").textContent;
-  const staff = role === "المحامي";
+  const staff = role === "المحامي" || role === "المحامية";
   const director = member.id === "ali";
-  const phone = member.querySelectorAll(".lawyer-phones a")[phoneIndex].getAttribute("href").slice(4);
+  const phone = member.querySelectorAll(".lawyer-phones a")[phoneIndex]?.getAttribute("href")?.slice(4);
   const nameBox = staff ? "staffName" : director ? "directorName" : "deputyName";
-  const area = (box, key, label, value) => printTarget(box, key, label, value, inEnvelope);
+  const area = (box, key, label, value, shiftY) => printTarget(box, key, label, value, inEnvelope, shiftY);
   const fields = [
-    area(staff ? "staffProfession" : "profession", "profession", "اللقب", "المحامي"),
+    area(staff ? "staffProfession" : "profession", "profession", "اللقب", staff ? role : "المحامي"),
     area(nameBox, "name", "الاسم", name)
   ];
   if (!staff) fields.push(area(director ? "directorRole" : "deputyRole", "role", "المنصب", role));
+  if (phone) fields.push(area("phone", "phone", "رقم الهاتف", phone));
+  const addressShift = phone ? 0 : -47; // Matches the address group on the numberless card.
   fields.push(
-    area("phone", "phone", "رقم الهاتف", phone),
-    area("locality", "locality", "الموقع", addressLines.slice(0, -1).join("، ")),
-    area("street", "street", "تفاصيل العنوان", addressLines[addressLines.length - 1])
+    area("locality", "locality", "الموقع", addressLines.slice(0, -1).join("، "), addressShift),
+    area("street", "street", "تفاصيل العنوان", addressLines[addressLines.length - 1], addressShift)
   );
   container.replaceChildren(...fields);
 }
@@ -524,8 +536,9 @@ for (const member of lawyers) {
     event.preventDefault();
     cardSource = member;
     const name = member.querySelector(".name").textContent;
-    document.getElementById("card-name").textContent = "بطاقة المحامي " + name;
-    front.alt = "وجه بطاقة المحامي " + name;
+    const title = member.querySelector(".role").textContent === "المحامية" ? "المحامية" : "المحامي";
+    document.getElementById("card-name").textContent = "بطاقة " + title + " " + name;
+    front.alt = "وجه بطاقة " + title + " " + name;
     variant.hidden = member.id !== "ali";
     chooseFront(false);
     closingCard = false;
